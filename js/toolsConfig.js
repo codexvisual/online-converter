@@ -2589,7 +2589,7 @@ window.TOOLS_CONFIG = [
     "desc": "Define dimensions by percent or pixel and resize your images.",
     "icon": "fa-expand",
     "category": "Image Tools",
-    "metaDescription":"Resizer: Define dimensions by percent or pixel and resize your images. 100% free, private and client-side. No upload required.",
+    "metaDescription":"Resizer: Resize images by preset, percent or pixels with quality control and an optional target file size. Free, private and client-side.",
     "keywords": [
       "resize image",
       "image resize",
@@ -2599,45 +2599,16 @@ window.TOOLS_CONFIG = [
       "private",
       "no upload"
     ],
-    "longDesc":"Resizer is a free, browser-based tool that lets you define dimensions by percent or pixel and resize your images — without uploading your files anywhere. All processing happens locally in your browser, so your images stay completely private.",
-    "howToSteps": [
-      "Upload your image.",
-      "Adjust the settings for the chosen tool.",
-      "Click Process and download."
-    ],
+    "longDesc":"Resizer is a free browser-based image resizing tool. Choose a preset (16:9, square, post), scale by percent, or type exact pixel dimensions. Pick JPG, PNG or WebP, set quality, and optionally enter a target size in KB — Resizer will reduce quality and dimensions until the file fits. Everything runs locally in your browser; your images are never uploaded.",
+    "howToSteps": ["Upload one or more images.","Choose a preset, percent scale, or exact width and height in pixels.","Pick JPG, PNG or WebP, adjust quality, and optionally set a target size in KB.","Click Resize images and download the result — multiple files come as a ZIP."],
     "features": [
       "Edit, convert, compress and optimize images locally.",
       "No upload, no tracking.",
       "Supports JPG, PNG, WebP, GIF, BMP, SVG.",
       "Batch processing supported."
     ],
-    "tips": [
-      "Use WebP for web, PNG for transparency, JPG for photos.",
-      "Keep originals as backups.",
-      "For print, use 300 DPI or higher."
-    ],
-    "faqs": [
-      {
-        "q": "Which image formats are supported?",
-        "a": "JPG, PNG, WebP, GIF, BMP and SVG."
-      },
-      {
-        "q": "Is image editing free?",
-        "a": "Yes, unlimited and free."
-      },
-      {
-        "q": "Are images uploaded?",
-        "a": "No, editing is local."
-      },
-      {
-        "q": "Can I batch process?",
-        "a": "Yes, most tools support multiple images."
-      },
-      {
-        "q": "Does it work offline?",
-        "a": "Yes, after the first load."
-      }
-    ]
+    "tips": ["Use WebP for the smallest file at a given quality.","With a target size set, Resizer lowers quality first, then gently reduces dimensions.","Keep a copy of the original — resized files are always newly created."],
+    "faqs": [{"q":"What is the target size option?","a":"Enter a size in KB and Resizer will lower quality and, if needed, reduce dimensions until the output is at or below that size."},{"q":"Can I resize many images at once?","a":"Yes. Add multiple images and they will be downloaded as a ZIP archive."},{"q":"Which formats are supported?","a":"JPG, PNG and WebP output, with the option to keep the original format."},{"q":"Does resizing reduce quality?","a":"Resampling always changes pixels, but the quality slider lets you keep detail where it matters. The original file is untouched."},{"q":"Are my images uploaded?","a":"No. All resizing happens locally in your browser."}]
   },
   {
     "id": "image-crop",

@@ -241,10 +241,27 @@ async function processAll(files,get,cfg){
   for(let i=0;i<files.length;i++){
     if(cfg.ctl) cfg.ctl.check();
     const im=await decodeAny(await prepareImage(files[i]));
-    const size=cfg.fullSize?cfg.fullSize(im,get):{w:im.width,h:im.height};
-    const c=canvas(size.w,size.h), ctx=c.getContext('2d');
-    await cfg.render(ctx,size.w,size.h,im,get,false);
-    out.push({blob:await toBlob(c,cfg.type(get),cfg.quality(get)),name:cfg.name(files[i],get,size)});
+    const size0=cfg.fullSize?cfg.fullSize(im,get):{w:im.width,h:im.height};
+    let cur=canvas(size0.w,size0.h);
+    await cfg.render(cur.getContext('2d'),cur.width,cur.height,im,get,false);
+    const type=cfg.type(get);
+    let q=cfg.quality?cfg.quality(get):0.94;
+    let blob=await toBlob(cur,type,q);
+    const targetKB=cfg.target?Number(cfg.target(get))||0:0;
+    if(targetKB>0 && blob.size>targetKB*1024){
+      for(let a=0;a<6 && blob.size>targetKB*1024;a++){
+        if(cfg.ctl) cfg.ctl.check();
+        q=Math.max(0.30,q-0.12);
+        blob=await toBlob(cur,type,q);
+        if(a===2||a===4){
+          const next=canvas(Math.max(1,Math.round(cur.width*0.9)),Math.max(1,Math.round(cur.height*0.9)));
+          next.getContext('2d').drawImage(cur,0,0,next.width,next.height);
+          cur=next;
+          blob=await toBlob(cur,type,q);
+        }
+      }
+    }
+    out.push({blob,name:cfg.name(files[i],get,{w:cur.width,h:cur.height})});
     setProgress(cfg.panel,10+Math.round(80*(i+1)/files.length));
   }
   return out;
@@ -476,13 +493,15 @@ INITERS['image-resize']=function(panel){
       field('Width / Height (px)','<div class="dual"><input id="rsW" type="number" placeholder="width" /><input id="rsH" type="number" placeholder="height" /></div>'),
       select('rsFit','Fit mode',[['fit','Fit inside'],['fill','Crop to fill']]),
       color('rsBg','Canvas colour','#ffffff'),
-      advanced(select('rsF','Format',[['keep','Keep original'],['jpeg','JPG'],['png','PNG'],['webp','WebP']]))
+      range('rsQ','Quality',30,100,94),
+      advanced(select('rsF','Format',[['keep','Keep original'],['jpeg','JPG'],['png','PNG'],['webp','WebP']])
+        +field('Target size (KB, optional)','<input id="rsTarget" type="number" min="10" placeholder="e.g. 300" />'))
     ]),
     fullSize:(im,get)=>{const d=resizeDims(im,get);return {w:Math.max(1,Math.min(8000,d.w)),h:Math.max(1,Math.min(8000,d.h))};},
     type:get=>get('rsF')==='png'?'image/png':get('rsF')==='webp'?'image/webp':'image/jpeg',
-    quality:()=>0.94,
+    quality:g=>Math.max(0.3,Number(g('rsQ')||94)/100),
     name:(f,g)=>outName(f,'-resized',g('rsF')==='png'?'png':g('rsF')==='webp'?'webp':'jpg'),
-    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:(im,g)=>{const d=resizeDims(im,g);return {w:Math.max(1,Math.min(8000,d.w)),h:Math.max(1,Math.min(8000,d.h))};},render,type:g=>g('rsF')==='png'?'image/png':g('rsF')==='webp'?'image/webp':'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-resized','jpg')})
+    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:(im,g)=>{const d=resizeDims(im,g);return {w:Math.max(1,Math.min(8000,d.w)),h:Math.max(1,Math.min(8000,d.h))};},render,type:g=>g('rsF')==='png'?'image/png':g('rsF')==='webp'?'image/webp':'image/jpeg',quality:g=>Math.max(0.3,Number(g('rsQ')||94)/100),target:g=>g('rsTarget'),name:f=>outName(f,'-resized','jpg')})
   });
   bindPresets(panel,p=>{
     if(p==='custom')return;
