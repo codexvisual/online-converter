@@ -1460,28 +1460,34 @@ INITERS.compress = function(panel){
         const doc=await PDFDocument.load(bytes);
         out=await doc.save({useObjectStreams:true});
       } else {
+        const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
+        const render=async(q,sc)=>{
+          const doc=await PDFDocument.create();
+          for(let n=1;n<=pdf.numPages;n++){
+            const page=await pdf.getPage(n);
+            const vp=page.getViewport({scale:sc});
+            const canvas=document.createElement('canvas');
+            canvas.width=vp.width; canvas.height=vp.height;
+            await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+            const blob=await new Promise(res=>canvas.toBlob(res,'image/jpeg',q));
+            const img=await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+            const p2=doc.addPage([vp.width,vp.height]);
+            p2.drawImage(img,{x:0,y:0,width:vp.width,height:vp.height});
+          }
+          return await doc.save({useObjectStreams:true});
+        };
         let q=qSel==='auto'?(level==='extreme'?0.55:0.75):(parseFloat(qSel)||0.75);
         let sc=scaleSel==='auto'?(level==='extreme'?1.1:1.35):(parseFloat(scaleSel)||1.35);
-        if(target>0 && target<bytes.byteLength/1024){
-          const ratio=target*1024/bytes.byteLength;
-          if(ratio<0.5){ q=Math.max(0.35,q-0.12); sc=Math.max(0.8,sc*0.85); }
-          else if(ratio<0.75){ q=Math.max(0.4,q-0.06); }
+        out=await render(q,sc);
+        if(target>0 && out.byteLength>target*1024){
+          for(let attempt=0;attempt<3 && out.byteLength>target*1024;attempt++){
+            const ratio=target*1024/out.byteLength;
+            q=Math.max(0.30,q-Math.max(0.04,Math.min(0.12,(1-ratio)*0.20)));
+            sc=Math.max(0.70,sc*(ratio<0.5?0.85:0.93));
+            out=await render(q,sc);
+            setProgress(panel,60+attempt*10);
+          }
         }
-        const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
-        const doc=await PDFDocument.create();
-        for(let n=1;n<=pdf.numPages;n++){
-          const page=await pdf.getPage(n);
-          const vp=page.getViewport({scale:sc});
-          const canvas=document.createElement('canvas');
-          canvas.width=vp.width; canvas.height=vp.height;
-          await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
-          const blob=await new Promise(res=>canvas.toBlob(res,'image/jpeg',q));
-          const img=await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-          const p=doc.addPage([vp.width,vp.height]);
-          p.drawImage(img,{x:0,y:0,width:vp.width,height:vp.height});
-          setProgress(panel,n/pdf.numPages*95);
-        }
-        out=await doc.save({useObjectStreams:true});
       }
       const pct=Math.round((1-out.byteLength/orig)*100);
       const already=pct<=0;
@@ -2558,7 +2564,7 @@ INITERS['pdf-to-excel'] = function(panel){
         if(mode==='rows'){
           tc.items.forEach(it=>{ if(it.str.trim()) rows.push([it.str.trim()]); });
         }else{
-          const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>({s:it.str.trim(),x:it.transform[4],y:it.transform[5]}));
+          const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>({s:it.str.trim(),x:it.transform[4],y:it.transform[5],w:it.width||it.str.length*(it.height||10)*0.5}));
           const lines=[];
           items.forEach(it=>{
             let line=lines.find(l=>Math.abs(l.y-it.y)<3.2);
@@ -2566,15 +2572,31 @@ INITERS['pdf-to-excel'] = function(panel){
             line.items.push(it);
           });
           lines.sort((a,b)=>b.y-a.y);
+          // Cluster x positions across lines to discover real table columns.
+          const starts=[];
+          lines.forEach(l=>{ if(l.items.length>1) l.items.slice(1).forEach(it=>starts.push(it.x)); });
+          starts.sort((a,b)=>a-b);
+          const cols=[];
+          starts.forEach(x=>{ if(!cols.length||x-cols[cols.length-1]>8) cols.push(x); });
           lines.forEach(line=>{
             line.items.sort((a,b)=>a.x-b.x);
             if(mode==='lines') rows.push([line.items.map(i=>i.s).join(' ')]);
-            else{
-              const cells=[]; let lastX=-1e6;
+            else if(cols.length){
+              const cells=cols.map(()=>'');
               line.items.forEach(it=>{
-                if(it.x-lastX>28) cells.push(it.s);
+                let ci=0;
+                for(let k=0;k<cols.length;k++) if(it.x>=cols[k]-4) ci=k;
+                cells[ci]=(cells[ci]?cells[ci]+' ':'')+it.s;
+              });
+              rows.push(cells);
+            } else {
+              const cells=[]; let prev=null;
+              line.items.forEach(it=>{
+                const gap=prev?(it.x-(prev.x+prev.w)):0;
+                const threshold=prev?Math.max(8,(prev.w/Math.max(1,prev.s.length))*1.6):0;
+                if(!prev||gap>threshold) cells.push(it.s);
                 else cells[cells.length-1]=(cells[cells.length-1]||'')+' '+it.s;
-                lastX=it.x+(it.s.length*4);
+                prev=it;
               });
               rows.push(cells);
             }
@@ -4186,6 +4208,7 @@ INITERS.translate = function(panel){
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`<div class="field"><label for="trFrom">From</label><select id="trFrom">${optList(false)}</select></div>
     <div class="field"><label for="trTo">To</label><select id="trTo">${optList(true)}</select></div>
+    <div class="field"><label for="trProvider">Translation engine</label><select id="trProvider"><option value="auto" selected>Auto (best available)</option><option value="google">GoogleTranslate (best quality)</option><option value="mymemory">MyMemory (fallback)</option></select></div>
     <div class="field"><label for="trFmt">Download as</label><select id="trFmt">
       <option value="docx">Word document (.docx)</option>
       <option value="pdf">PDF document</option>
@@ -4248,11 +4271,12 @@ INITERS.translate = function(panel){
     return groups;
   }
 
-  async function translateText(text,from,to){
-    const key='oc-tr2|'+from+'|'+to+'|'+text;
+  async function translateText(text,from,to,provider){
+    const key='oc-tr3|'+(provider||'auto')+'|'+from+'|'+to+'|'+text;
     try{ const c=localStorage.getItem(key); if(c)return c; }catch(e){}
     let result=null;
     try{
+      if(provider==='mymemory') throw new Error('skipped');
       for(let a=0;a<2&&!result;a++){
         try{
           const u='https://translate.googleapis.com/translate_a/single?client=gtx&sl='+encodeURIComponent(from)+'&tl='+encodeURIComponent(to)+'&dt=t&q='+encodeURIComponent(text);
@@ -4307,7 +4331,7 @@ INITERS.translate = function(panel){
       while(cursor<flat.length&&my===job){
         const idx=cursor++;
         const item=flat[idx];
-        const text=await translateText(item.t,from,to);
+        const text=await translateText(item.t,from,to,panel.querySelector('#trProvider').value||'auto');
         if(my!==job)return;
         done[item.gi][item.pi]=text;
         finished++;
