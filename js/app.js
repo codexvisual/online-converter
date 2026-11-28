@@ -1152,6 +1152,9 @@ function makeCard(t){
   card.dataset.search=(t.name+' '+t.desc+' '+t.cat).toLowerCase();
   card.dataset.cat=t.cat;
   card.innerHTML=`<div class="icon"><i class="fa-solid ${t.icon}"></i></div><h3>${escapeHtml(t.name)}</h3><p>${escapeHtml(t.desc)}</p>`;
+  if(t.comingSoon===true || !INITERS[t.id]){
+    const badge=document.createElement('span'); badge.className='card-badge'; badge.textContent='Coming Soon'; card.appendChild(badge);
+  }
   paintIcon(card.querySelector('.icon'),t.id,t.cat);
   const open=e=>{ if(e) e.preventDefault(); navigate('#/tool/'+t.id); };
   card.addEventListener('click',open);
@@ -1209,11 +1212,15 @@ function renderTool(root,id){
   // progress added by init maybe; ensure
   const progress=document.createElement('div'); progress.className='progress'; progress.innerHTML='<div></div>'; panel.appendChild(progress);
 
-  if(tool.impl){
+  if(tool.impl && !tool.comingSoon && INITERS[tool.id]){
     try { INITERS[tool.id](panel); }
     catch(e){ panel.innerHTML+='<p class="status show error">'+escapeHtml(e.message)+'</p>'; }
   } else {
-    panel.innerHTML+='<p style="color:var(--muted)">This tool is coming soon. Try another tool from the home page.</p>';
+    panel.innerHTML='<div class="empty-state"><div class="empty-state__icon"><i class="fa-solid fa-hammer"></i></div>'
+      +'<h2>This tool isn’t ready yet</h2>'
+      +'<p>We’re still building <strong>'+escapeHtml(tool.name)+'</strong>. Nothing is broken — your files are safe, and all the other tools are ready to use right now.</p>'
+      +'<div class="actions"><a class="btn btn-primary" href="#/">Browse all tools</a>'
+      +'<a class="btn btn-ghost" href="mailto:support@filofa.com?subject='+encodeURIComponent('Tool request: '+tool.name)+'">Request this tool</a></div></div>';
   }
 }
 
@@ -4949,7 +4956,9 @@ function route(){
   }
 }
 function onReady(fn){
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',fn);
+  // Deferred scripts are still executing while readyState is "interactive" —
+  // wait for DOMContentLoaded so every tool initer is registered first.
+  if(document.readyState==='loading'||document.readyState==='interactive') document.addEventListener('DOMContentLoaded',fn);
   else fn();
 }
 window.addEventListener('pagehide',()=>{
