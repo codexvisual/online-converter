@@ -361,6 +361,30 @@ function taskController(panel,btn){
   return ctl;
 }
 
+const UNICODE_FONTS={
+  bengali:{re:/[\u0980-\u09FF]/,file:'NotoSansBengali.ttf'},
+  devanagari:{re:/[\u0900-\u097F]/,file:'NotoSansDevanagari.ttf'},
+  arabic:{re:/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/,file:'NotoSansArabic.ttf'}
+};
+const unicodeFontBytes=new Map();
+function unicodeFontKey(text){
+  for(const [k,v] of Object.entries(UNICODE_FONTS)) if(v.re.test(text||'')) return k;
+  return '';
+}
+async function embedUnicodeFont(doc,text){
+  const key=unicodeFontKey(text);
+  if(!key) return await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  await ensureLib('regeneratorRuntime');
+  await ensureLib('fontkit');
+  if(!doc.__fontkitRegistered){ doc.registerFontkit(window.fontkit); doc.__fontkitRegistered=true; }
+  if(!unicodeFontBytes.has(key)){
+    const url=(window.__BASE_PATH__||'')+'assets/fonts/'+UNICODE_FONTS[key].file;
+    const r=await fetch(url);
+    if(!r.ok) throw new Error('Unicode font could not be loaded.');
+    unicodeFontBytes.set(key,new Uint8Array(await r.arrayBuffer()));
+  }
+  return await doc.embedFont(unicodeFontBytes.get(key),{subset:true});
+}
 function fileMatchesAccept(file,accept){
   if(!accept) return true;
   const name=(file.name||'').toLowerCase(), type=(file.type||'').toLowerCase();
@@ -414,6 +438,10 @@ const LIB_URLS={
   UTIF:['assets/vendor/UTIF.js','https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js'],
   PSD:['assets/vendor/psd.index.js','https://cdn.jsdelivr.net/npm/psd.js@3.9.2/dist/index.js'],
   DOMPurify:['assets/vendor/purify.min.js','https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js'],
+  regeneratorRuntime:['assets/vendor/regenerator-runtime.js','https://cdn.jsdelivr.net/npm/regenerator-runtime@0.14.1/runtime.js'],
+  fontkit:['assets/vendor/fontkit.umd.min.js','https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'],
+  "https://cdn.jsdelivr.net/npm/regenerator-runtime@0.14.1/runtime.js": "sha384-OUN/6TBQWJ0V9kHVpZgUpqrgWENHMWqIBFHq8UEwg41L3EKbh39nX+5wiDPH29A5",
+  "https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js": "sha384-2p6U+1mmqF10USehFeRiyG2ESG9FwIqN+jxULn5w9jjQIihSn9Pt13dVCn/Hawjn",
   saveAs:['assets/vendor/FileSaver.min.js','https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js']
 };
 const localScriptPromises={};
@@ -1674,7 +1702,7 @@ INITERS.batch = function(panel){
         const pages=doc.getPages();
         if(op==='rotate') pages.forEach(p=>p.setRotation(degrees((p.getRotation().angle+rot)%360)));
         else if(op==='watermark'){
-          const font=await doc.embedFont(StandardFonts.HelveticaBold);
+          const font=await embedUnicodeFont(doc,wm);
           pages.forEach(p=>{
             const {width,height}=p.getSize();
             p.drawText(wm,{x:24,y:24,size:Math.min(28,width/16),font,color:rgb(0.8,0.1,0.1),opacity:0.25,rotate:degrees(0)});
@@ -1947,7 +1975,6 @@ INITERS['page-numbers'] = function(panel){
       const {PDFDocument,StandardFonts,rgb}=PDFLib;
       const bytes=new Uint8Array(await files[0].arrayBuffer());
       const doc=await PDFDocument.load(bytes);
-      const font=await doc.embedFont(StandardFonts.Helvetica);
       const start=parseInt(panel.querySelector('#pnStart').value)||1;
       const size=parseInt(panel.querySelector('#pnSize').value)||12;
       const prefix=panel.querySelector('#pnPrefix').value;
@@ -1957,6 +1984,8 @@ INITERS['page-numbers'] = function(panel){
       const pagesInput=panel.querySelector('#pnPages').value.trim();
       const total=doc.getPageCount();
       const targets=pagesInput?parseRanges(pagesInput,total).flat().map(n=>n-1):[...Array(total).keys()];
+      const prefixRaw=panel.querySelector('#pnPrefix').value||'Page ';
+      const font=await embedUnicodeFont(doc,prefixRaw);
       const toRoman=n=>{const r=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];return r[n]||(n+'');};
       const toLetters=n=>String.fromCharCode(64+((n-1)%26)+1);
       for(const [k,i] of targets.entries()){
@@ -2029,8 +2058,8 @@ INITERS.watermark = function(panel){
       const {PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
       const bytes=new Uint8Array(await files[0].arrayBuffer());
       const doc=await PDFDocument.load(bytes);
-      const font=await doc.embedFont(StandardFonts.HelveticaBold);
       const text=opts.querySelector('#wmText').value||'WATERMARK';
+      const font=await embedUnicodeFont(doc,text);
       const size=parseInt(opts.querySelector('#wmSize').value)||48;
       const opacity=parseFloat(opts.querySelector('#wmOpacity').value)||0.3;
       const rot=parseInt(opts.querySelector('#wmRot').value)||45;
@@ -3342,7 +3371,11 @@ INITERS.edit = function(panel){
       const doc=await PDFDocument.load(bytes);
       const fontMap={Helvetica:StandardFonts.Helvetica,HelveticaBold:StandardFonts.HelveticaBold,TimesRoman:StandardFonts.TimesRoman,Courier:StandardFonts.Courier};
       const cache={};
-      const getFont=async name=>{ if(!cache[name]) cache[name]=await doc.embedFont(fontMap[name]||StandardFonts.Helvetica); return cache[name]; };
+      const getFont=async (name,text)=>{
+        const k=unicodeFontKey(text)?('unicode:'+unicodeFontKey(text)):name;
+        if(!cache[k]) cache[k]=unicodeFontKey(text)?await embedUnicodeFont(doc,text):await doc.embedFont(fontMap[name]||StandardFonts.Helvetica);
+        return cache[k];
+      };
 
       const toDraw=[], toRedact=[];
       for(const item of items){
@@ -3363,7 +3396,7 @@ INITERS.edit = function(panel){
       for(const [idx,item] of toDraw.entries()){
         const page=doc.getPage(Math.min(Math.max(item.page-1,0),doc.getPageCount()-1));
         const pw=page.getWidth();
-        const font=await getFont(item.font);
+        const font=await getFont(item.font,item.text);
         const color=rgbFromHex(item.color);
         if(item.pdfRect){
           const r=item.pdfRect;
@@ -4257,7 +4290,7 @@ INITERS.ocr = function(panel){
       prev.hidden=false; prev.querySelector('#ocrPreview').value=allText;
       const {PDFDocument,StandardFonts}=PDFLib;
       const out=await PDFDocument.create();
-      const font=await out.embedFont(StandardFonts.Helvetica);
+      const font=await embedUnicodeFont(out,allText);
       if(outMode==='txt'){
         offerDownload(panel,new Blob([allText],{type:'text/plain'}),'ocr-text.txt');
       }else{
@@ -4486,38 +4519,32 @@ INITERS.translate = function(panel){
       const blob=await Packer.toBlob(new Document({sections:[{children}]}));
       offerDownload(panel,blob,'translated.docx');
     }else{
-      const {PDFDocument}=PDFLib;
+      const {PDFDocument,rgb}=PDFLib;
       const doc=await PDFDocument.create();
-      const sc=1.5,PW=595,PH=842;
-      const cv=document.createElement('canvas'); cv.width=PW*sc; cv.height=PH*sc;
-      const ctx=cv.getContext('2d');
-      const fontFamily='"Noto Sans Bengali","Noto Sans Devanagari","Noto Sans Arabic","Noto Sans CJK SC","Noto Sans CJK JP","Noto Sans CJK KR","Microsoft YaHei","Malgun Gothic","Yu Gothic","Noto Nastaliq Urdu",Arial,sans-serif';
-      const setFont=()=>{ ctx.fillStyle='#111'; ctx.font=(20*sc)+'px '+fontFamily; ctx.textBaseline='top'; ctx.direction=rtl?'rtl':'ltr'; ctx.textAlign=rtl?'right':'left'; };
+      const PW=595,PH=842;
+      const font=await embedUnicodeFont(doc,result);
+      const size=20, lineH=30;
       const wrap=(text,maxW)=>{
         const out=[]; let line='';
         for(const word of text.split(/\s+/)){
           const test=line?line+' '+word:word;
-          if(ctx.measureText(test).width>maxW&&line){out.push(line);line=word;}
+          if(font.widthOfTextAtSize(test,size)>maxW&&line){out.push(line);line=word;}
           else line=test;
         }
         if(line)out.push(line);
         return out;
       };
-      const lines=[];
-      for(const p of paras)lines.push(...wrap(p,(PW-90)*sc),'');
       let page=doc.addPage([PW,PH]);
-      ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);setFont();
-      let y=64*sc;
-      for(const line of lines){
-        if(y>PH*sc-70*sc){
-          page.drawImage(await doc.embedJpg(cv.toDataURL('image/jpeg',0.85)),{x:0,y:0,width:PW,height:PH});
-          page=doc.addPage([PW,PH]);
-          ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);setFont();y=64*sc;
+      let y=PH-64;
+      for(const para of paras){
+        for(const line of wrap(para,PW-90)){
+          if(y<64){ page=doc.addPage([PW,PH]); y=PH-64; }
+          const w=font.widthOfTextAtSize(line,size);
+          page.drawText(line,{x:rtl?PW-45-w:45,y,size,font,color:rgb(0,0,0)});
+          y-=lineH;
         }
-        if(line)ctx.fillText(line,rtl?(PW-45)*sc:45*sc,y);
-        y+=(line?30:16)*sc;
+        y-=16;
       }
-      page.drawImage(await doc.embedJpg(cv.toDataURL('image/jpeg',0.85)),{x:0,y:0,width:PW,height:PH});
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'translated.pdf');
     }
   }
@@ -4967,9 +4994,9 @@ INITERS['header-footer'] = function(panel){
       showProgress(panel,true);
       const {PDFDocument,StandardFonts,rgb}=PDFLib;
       const doc=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()));
-      const font=await doc.embedFont(StandardFonts.Helvetica);
       const header=panel.querySelector('#hfH').value;
       const footer=panel.querySelector('#hfF').value;
+      const font=await embedUnicodeFont(doc,header+' '+footer);
       const size=parseInt(panel.querySelector('#hfSize').value)||10;
       const col=panel.querySelector('#hfColor').value.split(',').map(Number);
       const pagesInput=panel.querySelector('#hfPages').value.trim();
