@@ -38,7 +38,7 @@ function shell(panel,cfg){
       const msg=await cfg.process(files,get,panel,result);
       setProgress(panel,100);
       if(msg) setStatus(panel,msg,'success');
-    }catch(e){setStatus(panel,'Something went wrong: '+(e&&e.message?e.message:e),'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   return {result,get,files:()=>files};

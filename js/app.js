@@ -294,7 +294,26 @@ function offerDownload(panel,blob,name){
   a.click();
   toast('Ready: '+name,'success');
 }
-function setStatus(panel,msg,type){ const el=panel.querySelector('.status'); if(type==='error') window.__ocLastError=msg; if(!el)return; el.textContent=msg; el.className='status show '+(type||''); }
+function setStatus(panel,msg,type){ const el=panel.querySelector('.status'); if(type==='error') window.__ocLastError=msg; if(!el)return; el.textContent=msg; el.className='status show '+(type||''); if(type!=='error'){ const h=panel.querySelector('.error-hint'); if(h) h.remove(); } }
+function showErrorHint(panel,id,label){
+  let box=panel.querySelector('.error-hint');
+  if(!box){ box=document.createElement('div'); box.className='error-hint'; panel.insertBefore(box,panel.querySelector('.status')); }
+  box.innerHTML='<a href="#/tool/'+id+'"><i class="fa-solid fa-wrench"></i> '+label+'</a>';
+}
+function friendlyError(panel,e){
+  const msg=String((e&&e.message)||e||'Unknown error');
+  const low=msg.toLowerCase();
+  if(/encrypt|password|protected|decrypt|owner/.test(low)){
+    setStatus(panel,'This file is password protected. Unlock it first — your original file is untouched.','error');
+    showErrorHint(panel,'unlock','Open Unlock PDF');
+  }else if(/corrupt|damag|invalid|no pdf header|xref|broken|unexpected|cannot read|could not read/.test(low)){
+    setStatus(panel,'This PDF appears to be damaged. Try the Repair PDF tool.','error');
+    showErrorHint(panel,'repair','Open Repair PDF');
+  }else{
+    const h=panel.querySelector('.error-hint'); if(h) h.remove();
+    setStatus(panel,msg,'error');
+  }
+}
 function showProgress(panel,on){ const el=panel.querySelector('.progress'); if(!el)return; el.classList.toggle('show',on); if(!on){const b=el.querySelector('div'); if(b)b.style.width='0%';} }
 function setProgress(panel,p){ const el=panel.querySelector('.progress'); if(!el)return; const b=el.querySelector('div'); if(b)b.style.width=Math.min(100,Math.max(0,p))+'%'; }
 
@@ -302,7 +321,8 @@ function createDropzone(panel,{accept,multiple,onFiles,core=true}){
   const dz=document.createElement('div');
   dz.className='dropzone';
   const acceptLabel=accept?accept.split(',').map(x=>x.trim().split('/').pop().toUpperCase()).join(', '):'any';
-  dz.innerHTML='<i class="fa-solid fa-cloud-arrow-up"></i><h3>'+t('drop_title')+'</h3><p>'+t('drop_supported')+' '+ acceptLabel +'</p><div class="privacy-badge"><i class="fa-solid fa-shield-halved"></i> '+t('privacy_notice')+'</div>';
+  dz.innerHTML='<div class="dz-illustration" aria-hidden="true"><span class="dz-ill-file"><i class="fa-solid fa-file-lines"></i></span><span class="dz-ill-arrow"><i class="fa-solid fa-arrow-down"></i></span><span class="dz-ill-cloud"><i class="fa-solid fa-cloud-arrow-up"></i></span></div>'
+    +'<h3>Drop your PDF/Image here or click to upload</h3><p>'+t('drop_supported')+' '+acceptLabel+' · '+t('privacy_notice')+'</p>';
   const input=document.createElement('input');
   input.type='file'; input.accept=accept||''; input.multiple=!!multiple; input.style.display='none';
   dz.appendChild(input);
@@ -603,7 +623,7 @@ function renderFileList(container,files,onChange,onRotate){
   if(dz){
     dz.classList.toggle('compact', files.length>0);
     const h3=dz.querySelector('h3');
-    if(h3) h3.textContent = files.length ? 'Add more files' : 'Select or drop files';
+    if(h3) h3.textContent = files.length ? 'Add more files' : 'Drop your PDF/Image here or click to upload';
   }
 }
 
@@ -1330,7 +1350,7 @@ INITERS.merge = function(panel){
       const out=await merged.save();
       offerDownload(panel, new Blob([out],{type:'application/pdf'}),'merged.pdf');
       setStatus(panel,'Merged '+files.length+' file'+(files.length===1?'':'s')+' successfully!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -1433,7 +1453,7 @@ INITERS.split = function(panel){
         }
       }
       setStatus(panel,'Split complete!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -1531,7 +1551,7 @@ INITERS.compress = function(panel){
         +(level==='less'?' · Text and vectors preserved':' · Pages flattened to images for maximum saving');
       setStatus(panel,already?'Already optimized — original file kept for download.':`Done. Original ${formatBytes(orig)} → ${formatBytes(out.byteLength)} (${pct}% smaller).`,already?'info':'success');
       setProgress(panel,100);
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -1610,7 +1630,7 @@ INITERS.batch = function(panel){
       setProgress(panel,100);
       setStatus(panel,'Processed '+files.length+' file(s)!','success');
         cancelBtn.disabled=true;
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
       cancelBtn.disabled=true;
   });
@@ -1723,7 +1743,7 @@ INITERS.rotate = function(panel){
       const out=await doc.save();
       offerDownload(panel, new Blob([out],{type:'application/pdf'}),'rotated.pdf');
       setStatus(panel,'Rotated '+Math.round(rotation)+'° successfully!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -1753,7 +1773,7 @@ INITERS.organize = function(panel){
       }
       renderOrder();
       setStatus(panel,'Loaded '+order.length+' page(s). Drag to reorder, rotate or delete.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   }});
   panel.insertBefore(list,panel.querySelector('.status'));
@@ -1815,7 +1835,7 @@ INITERS.organize = function(panel){
       offerDownload(panel, new Blob([out],{type:'application/pdf'}),'organized.pdf');
       setProgress(panel,100);
       setStatus(panel,'Saved '+pages.length+' page(s)!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   const resetBtn=document.createElement('button'); resetBtn.className='btn btn-ghost'; resetBtn.innerHTML='<i class="fa-solid fa-rotate"></i> Reset order';
@@ -1890,7 +1910,7 @@ INITERS['page-numbers'] = function(panel){
       const out=await doc.save();
       offerDownload(panel, new Blob([out],{type:'application/pdf'}),'numbered.pdf');
       setStatus(panel,'Done!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -1980,7 +2000,7 @@ INITERS.watermark = function(panel){
       const out=await doc.save();
       offerDownload(panel, new Blob([out],{type:'application/pdf'}),'watermarked.pdf');
       setStatus(panel,'Watermark added to '+targets.length+' page(s)!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2065,7 +2085,7 @@ INITERS.protect = async function(panel){
       const encrypted=await lock(bytes,pwd,{ownerPassword:owner,permissions});
       offerDownload(panel, new Blob([encrypted],{type:'application/pdf'}),'protected.pdf');
       setStatus(panel,'Protected with permissions!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2099,7 +2119,7 @@ INITERS.unlock = async function(panel){
       const out=await doc.save({useObjectStreams:false});
       offerDownload(panel, new Blob([out],{type:'application/pdf'}),'unlocked.pdf');
       setStatus(panel,'Unlocked!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2245,7 +2265,7 @@ studio.querySelector('#sigRedo').addEventListener('click',()=>{ if(sh<sigHistory
       }
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'signed.pdf');
       setStatus(panel,'Signed '+targets.length+' page(s)!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2299,7 +2319,7 @@ INITERS['pdf-to-jpg'] = function(panel){
       if(singleBlob) offerDownload(panel, singleBlob,`page_1.${ext}`);
       else { const b=await zip.generateAsync({type:'blob'}); offerDownload(panel, b,'pdf_pages.zip'); }
       setStatus(panel,'Converted!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2370,7 +2390,7 @@ function initImagesToPdf(panel){
       const out=await doc.save();
       offerDownload(panel, new Blob([out],{type:'application/pdf'}),'images.pdf');
       setStatus(panel,'Converted '+files.length+' image(s)!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2436,7 +2456,7 @@ INITERS['pdf-to-word'] = function(panel){
       preview.hidden=false;
       preview.querySelector('#wPreview').value=linesToText(cachedPages[0]||{lines:[]});
       setStatus(panel,'Extracted '+cachedPages.length+' page(s). Choose options and convert.','success');
-    }catch(e){ setStatus(panel,e.message,'error'); }
+    }catch(e){ friendlyError(panel,e); }
     finally{ extractJob=null; }
     })();
     return extractJob;
@@ -2550,7 +2570,7 @@ INITERS['pdf-to-word'] = function(panel){
       }
       setProgress(panel,100);
       setStatus(panel,'Converted '+cachedPages.length+' page(s)!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2658,7 +2678,7 @@ INITERS['pdf-to-excel'] = function(panel){
       prev.hidden=false; prev.querySelector('#xlPreview').value=preview;
       setProgress(panel,100);
       setStatus(panel,'Converted '+pages.length+' page(s) to Excel.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2742,7 +2762,7 @@ INITERS['pdf-to-ppt'] = function(panel){
       offerDownload(panel,new Blob([pptxBuf],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}),'converted.pptx');
       setProgress(panel,100);
       setStatus(panel,textMode?'Converted '+pages.length+' page(s) to editable slides.':'Converted '+pages.length+' page(s) to PowerPoint.',textMode?'info':'success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2814,7 +2834,7 @@ INITERS['pdf-to-pdfa'] = function(panel){
         +'<br>• No embedded file attachments<br>• Metadata set: PDF/A-'+level+'b<br><small>Full PDF/A certification requires a dedicated validator.</small>';
       setProgress(panel,100);
       setStatus(panel,'PDF/A-'+level+'b ready (not formally certified).','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2847,7 +2867,7 @@ INITERS['pdf-to-html'] = function(panel){
       const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Converted</title></head><body>'+body+'</body></html>';
       offerDownload(panel, new Blob([html],{type:'text/html'}),'converted.html');
       setStatus(panel,'Converted!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2884,7 +2904,7 @@ INITERS['word-to-pdf'] = function(panel){
       const blob=await html2pdf().set(opt).from(result.value).outputPdf('blob');
       offerDownload(panel,blob,'converted.pdf');
       setStatus(panel,'Converted!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2924,7 +2944,7 @@ INITERS['excel-to-pdf'] = function(panel){
       const blob=await html2pdf().set(opt).from(html).outputPdf('blob');
       offerDownload(panel,blob,'converted.pdf');
       setStatus(panel,'Converted!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -2961,7 +2981,7 @@ INITERS['ppt-to-pdf'] = function(panel){
       }
       offerDownload(panel, new Blob([pdfBytes],{type:'application/pdf'}),'converted.pdf');
       setStatus(panel,'Converted!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3029,7 +3049,7 @@ INITERS['html-to-pdf'] = function(panel){
       const blob=await html2pdf().set(opt).from(html).outputPdf('blob');
       offerDownload(panel,blob,'converted.pdf');
       setStatus(panel,'Converted!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3293,7 +3313,7 @@ INITERS.edit = function(panel){
       const out=await doc.save();
       offerDownload(panel,new Blob([out],{type:'application/pdf'}),'edited.pdf');
       setStatus(panel,'Edited! '+items.length+' text item(s) applied.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3377,7 +3397,7 @@ INITERS.crop = function(panel){
       total=pdfDoc.numPages; pageNum=1; box=null; ed.hidden=false;
       await renderPage();
       setStatus(panel,'Drag the crop box to select the area.','success');
-    }catch(e){ setStatus(panel,e.message,'error'); }
+    }catch(e){ friendlyError(panel,e); }
   }
 
   let drag=null;
@@ -3460,7 +3480,7 @@ INITERS.crop = function(panel){
       }
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'cropped.pdf');
       setStatus(panel,'Cropped '+targets.length+' page(s)!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3546,7 +3566,7 @@ INITERS.repair = function(panel){
       report.textContent=(method==='rebuild'?reportText+' ':'')+'Method: '+method+' · Original '+formatBytes(orig.length)+' → '+formatBytes(out.length);
       setProgress(panel,100);
       setStatus(panel,'Repaired with '+method+' method.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3637,7 +3657,7 @@ INITERS.compare = function(panel){
       else { const toggle=document.createElement('button'); toggle.className='btn btn-ghost'; toggle.textContent='Show text diff'; toggle.addEventListener('click',()=>{toggle.remove();resultBox.appendChild(pre);}); resultBox.appendChild(toggle); }
       offerDownload(panel, new Blob([diff],{type:'text/plain'}),'compare.txt');
       setStatus(panel,'Compared! '+changes+' changed line(s).','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3719,7 +3739,7 @@ INITERS['remove-pages'] = function(panel){
       pages.forEach(i=>doc.removePage(i));
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'pages-removed.pdf');
       setStatus(panel,'Removed '+pages.length+' page(s).','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3767,7 +3787,7 @@ INITERS['extract-pages'] = function(panel){
       copied.forEach(p=>out.addPage(p));
       offerDownload(panel,new Blob([await out.save()],{type:'application/pdf'}),'extracted-pages.pdf');
       setStatus(panel,'Extracted '+pages.length+' page(s).','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3811,7 +3831,7 @@ INITERS['pdf-to-markdown'] = function(panel){
       }
       offerDownload(panel,new Blob([out.join('\n\n---\n\n')],{type:'text/markdown'}),'converted.md');
       setStatus(panel,'Converted to Markdown!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -3863,7 +3883,7 @@ INITERS.summarize = function(panel){
       }else{
         setStatus(panel,'No readable text found — this PDF may be a scan. Use the OCR PDF tool first.','error');
       }
-    }catch(e){ setStatus(panel,e.message,'error'); }
+    }catch(e){ friendlyError(panel,e); }
     finally{ showProgress(panel,false); }
   }
 
@@ -3914,7 +3934,7 @@ INITERS.summarize = function(panel){
       offerDownload(panel,new Blob([body],{type:fmt==='md'?'text/markdown':'text/plain'}),fmt==='md'?'summary.md':'summary.txt');
       setProgress(panel,100);
       setStatus(panel,'Summary ready ('+picked.length+' sentences from '+pdfPages+' page(s)).','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   const copyBtn=document.createElement('button'); copyBtn.className='btn btn-ghost'; copyBtn.innerHTML='<i class="fa-solid fa-copy"></i> Copy summary';
@@ -3966,7 +3986,7 @@ INITERS.redact = function(panel){
       total=pdfDoc.numPages; pageNum=1; boxes=[]; ed.hidden=false;
       await renderPage();
       setStatus(panel,'Drag on the page to mark areas to redact.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
   }
   let drawing=null;
   stage.addEventListener('pointerdown',e=>{
@@ -4018,7 +4038,7 @@ INITERS.redact = function(panel){
           });
           drawBoxes();
           setStatus(panel,n?n+' match(es) marked on page '+pageNum:'. No matches on this page.',n?'success':'info');
-        }catch(e){setStatus(panel,e.message,'error');}
+        }catch(e){friendlyError(panel,e);}
       })();
     }
   }));
@@ -4068,7 +4088,7 @@ INITERS.redact = function(panel){
         offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'redacted.pdf');
         setStatus(panel,'Overlay-only mode — text is still selectable underneath. Use Flatten for real redaction.','info');
       }
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4111,7 +4131,7 @@ INITERS['pdf-forms'] = function(panel){
       });
       formBox.hidden=false;
       setStatus(panel,'Found '+fields.length+' form field(s).','success');
-    }catch(e){ setStatus(panel,e.message,'error'); }
+    }catch(e){ friendlyError(panel,e); }
   }
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-square-check"></i> Save filled form';
@@ -4127,7 +4147,7 @@ INITERS['pdf-forms'] = function(panel){
       });
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'filled-form.pdf');
       setStatus(panel,'Form saved!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4210,7 +4230,7 @@ INITERS.ocr = function(panel){
       }
       setProgress(panel,100);
       setStatus(panel,'OCR complete — '+extracted.length+' page(s) processed.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4283,7 +4303,7 @@ INITERS.translate = function(panel){
       if(!raw){ setStatus(panel,'No readable text found. Use OCR PDF first for scanned files.','error'); return; }
       setStatus(panel,'Text extracted from '+pdf.numPages+' page(s) — translating live…','info');
       translateLive();
-    }catch(e){ setStatus(panel,e.message,'error'); }
+    }catch(e){ friendlyError(panel,e); }
   }
 
   /* Group by paragraph; split long paragraphs on sentence boundaries. */
@@ -4442,7 +4462,7 @@ INITERS.translate = function(panel){
       const to=panel.querySelector('#trTo').value;
       await buildOutput(fmt,result,to);
       setStatus(panel,'Downloaded '+fmt.toUpperCase()+' translation.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   const copyBtn=document.createElement('button'); copyBtn.className='btn btn-ghost'; copyBtn.innerHTML='<i class="fa-solid fa-copy"></i> Copy text';
@@ -4501,7 +4521,7 @@ INITERS.metadata = function(panel){
       opts.querySelector('#mdKeywords').value=(doc.getKeywords()||[]).join(', ');
       opts.querySelector('#mdCreator').value=doc.getCreator()||'';
       setStatus(panel,'Metadata loaded. Edit and apply.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
   }
   rerender();
   const actions=document.createElement('div'); actions.className='actions';
@@ -4518,7 +4538,7 @@ INITERS.metadata = function(panel){
       doc.setModificationDate(new Date());
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'metadata.pdf');
       setStatus(panel,'Metadata saved!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4534,7 +4554,7 @@ INITERS.metadata = function(panel){
       try{clean.catalog.remove(PDFName.of('Metadata'));}catch(e){}
       offerDownload(panel,new Blob([await clean.save()],{type:'application/pdf'}),'metadata-stripped.pdf');
       setStatus(panel,'Metadata stripped from a fresh copy of the original.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(stripBtn);
@@ -4559,7 +4579,7 @@ INITERS.flatten = function(panel){
       try{ doc.getForm().flatten(); }catch(e){}
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'flattened.pdf');
       setStatus(panel,'Flattened!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4605,7 +4625,7 @@ INITERS.grayscale = function(panel){
       }
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'grayscale.pdf');
       setStatus(panel,'Converted to grayscale!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4640,7 +4660,7 @@ INITERS['pdf-to-text'] = function(panel){
       }
       offerDownload(panel,new Blob([out.join('\n\n')],{type:'text/plain'}),'extracted.txt');
       setStatus(panel,'Extracted '+targets.length+' page(s)!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4694,7 +4714,7 @@ INITERS['pdf-to-csv'] = function(panel){
       }
       offerDownload(panel,new Blob([rows.join('\n')],{type:'text/csv'}),'extracted.csv');
       setStatus(panel,'Converted '+targets.length+' page(s) to CSV!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4740,7 +4760,7 @@ INITERS['add-blank'] = function(panel){
       for(let i=0;i<count;i++) doc.insertPage(idx+i,[pw,ph]);
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'blank-added.pdf');
       setStatus(panel,'Added '+count+' blank page(s).','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4787,7 +4807,7 @@ INITERS['remove-blank'] = function(panel){
       remove.forEach(i=>doc.removePage(i));
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'blank-removed.pdf');
       setStatus(panel,'Removed '+remove.length+' blank page(s). Kept '+keep.length+'.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4834,7 +4854,7 @@ INITERS['resize-pages'] = function(panel){
       }
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'resized.pdf');
       setStatus(panel,'Resized '+targets.length+' page(s) to '+panel.querySelector('#rpSize').value.toUpperCase()+'.','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
@@ -4883,7 +4903,7 @@ INITERS['header-footer'] = function(panel){
       }
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'header-footer.pdf');
       setStatus(panel,'Done!','success');
-    }catch(e){setStatus(panel,e.message,'error');}
+    }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);

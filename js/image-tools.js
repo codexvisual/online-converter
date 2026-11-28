@@ -229,7 +229,7 @@ function imageTool(panel,cfg){
       setProgress(panel,100);
       await deliverItems(panel,items,cfg.zipName||'images');
       setStatus(panel,'Done · '+items.length+' image(s) ready.','success');
-    }catch(e){ setStatus(panel,'Something went wrong: '+(e&&e.message?e.message:e),'error'); }
+    }catch(e){ friendlyError(panel,e); }
     finally{ showProgress(panel,false); }
   });
   return {panel,extra:()=>extra,get,files:()=>files,live:()=>live};

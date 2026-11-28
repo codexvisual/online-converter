@@ -925,4 +925,15 @@ html[data-theme="dark"] .tool-header .icon{box-shadow:0 12px 24px -10px rgba(0,0
 .oc-soon-dialog p{color:var(--muted);line-height:1.65;margin:0 0 22px;font-size:14px}
 .oc-soon-dialog .actions{justify-content:center}
 
+/* Empty upload + error help states */
+.dz-illustration{display:flex;align-items:center;justify-content:center;gap:0;margin:4px auto 14px;height:74px}
+.dz-illustration span{display:grid;place-items:center;width:58px;height:58px;border-radius:16px;font-size:24px;box-shadow:0 10px 24px -12px rgba(0,0,0,.35)}
+.dz-ill-file{background:linear-gradient(135deg,#60a5fa,#2563eb);color:#fff;transform:rotate(-8deg);z-index:2}
+.dz-ill-arrow{width:30px!important;height:30px!important;border-radius:50%!important;background:var(--card);border:1px solid var(--border);color:var(--muted)!important;font-size:13px!important;margin:0 -6px;z-index:3}
+.dz-ill-cloud{background:linear-gradient(135deg,#e5322d,#ff7a70);color:#fff;transform:rotate(8deg);z-index:1}
+.error-hint{margin:10px 0 0;text-align:center}
+.error-hint a{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;background:rgba(229,50,45,.10);border:1px solid rgba(229,50,45,.28);color:#c2410c;font-size:13px;font-weight:700;text-decoration:none}
+[data-theme="dark"] .error-hint a{color:#ff9a8b}
+.error-hint a:hover{background:rgba(229,50,45,.18)}
+
 
