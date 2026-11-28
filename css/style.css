@@ -969,3 +969,7 @@ html[data-theme="dark"] .tool-header .icon{box-shadow:0 12px 24px -10px rgba(0,0
 .oc-consent-dialog h2{font-size:21px;margin:0 0 10px}
 .oc-consent-dialog p{font-size:14px;line-height:1.65;color:var(--muted);margin:0 0 20px}
 .oc-consent-dialog .actions{justify-content:center}
+
+.compare-diff{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.7;padding:12px;background:rgba(127,127,127,.06);border-radius:10px}
+.diff-del{background:rgba(229,50,45,.18);color:#b91c1c;text-decoration:line-through;padding:1px 2px;border-radius:3px}
+.diff-add{background:rgba(5,150,105,.18);color:#047857;padding:1px 2px;border-radius:3px}
