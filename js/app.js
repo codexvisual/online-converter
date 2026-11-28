@@ -11,8 +11,12 @@ if(window.pdfjsLib && pdfjsLib.GlobalWorkerOptions){
 
 
 const CATEGORIES = ['Organize PDF','Optimize PDF','Convert to PDF','Convert from PDF','Edit PDF','PDF Security','PDF Intelligence','Image Tools'];
+function isComingSoon(t){ return t.comingSoon===true || typeof INITERS[t.id]!=='function'; }
+function allCategories(){
+  return TOOLS.some(isComingSoon) ? CATEGORIES.concat('Coming Soon') : CATEGORIES;
+}
 const CAT_I18N = {'Organize PDF':'cat_organize','Optimize PDF':'cat_optimize','Convert to PDF':'cat_convert_to','Convert from PDF':'cat_convert_from','Edit PDF':'cat_edit','PDF Security':'cat_security','PDF Intelligence':'cat_intelligence','Image Tools':'cat_image'};
-function catLabel(cat){ return t(CAT_I18N[cat]||'filter_all'); }
+function catLabel(cat){ return CAT_I18N[cat]?t(CAT_I18N[cat]):cat; }
 
 const TOOLS = [
   {id:'merge',name:'Merge PDF',desc:'Combine PDF, JPG and PNG files in the order you want.',icon:'fa-object-group',cat:'Organize PDF',impl:true},
@@ -1005,8 +1009,8 @@ function renderHome(root){
   const sec=document.createElement('section');
   sec.className='section container';
   // group by category
-  CATEGORIES.forEach(cat=>{
-    const tools=TOOLS.filter(t=>t.cat===cat);
+  allCategories().forEach(cat=>{
+    const tools=TOOLS.filter(t=>cat==='Coming Soon'?isComingSoon(t):(!isComingSoon(t)&&t.cat===cat));
     if(!tools.length)return;
     const title=document.createElement('div'); title.className='cat-title'; const titleSpan=document.createElement('span'); titleSpan.textContent=catLabel(cat); title.appendChild(titleSpan); sec.appendChild(title);
     const grid=document.createElement('div'); grid.className='grid';
@@ -1241,8 +1245,8 @@ function renderTools(root){
   const sec=document.createElement('section');
   sec.className='section container';
   sec.innerHTML='<h1>'+t('all_tools')+'</h1>';
-  CATEGORIES.forEach(cat=>{
-    const tools=TOOLS.filter(t=>t.cat===cat);
+  allCategories().forEach(cat=>{
+    const tools=TOOLS.filter(t=>cat==='Coming Soon'?isComingSoon(t):(!isComingSoon(t)&&t.cat===cat));
     if(!tools.length)return;
     const title=document.createElement('div'); title.className='cat-title'; const titleSpan=document.createElement('span'); titleSpan.textContent=catLabel(cat); title.appendChild(titleSpan); sec.appendChild(title);
     const grid=document.createElement('div'); grid.className='grid';
