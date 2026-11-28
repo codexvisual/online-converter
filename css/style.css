@@ -935,5 +935,7 @@ html[data-theme="dark"] .tool-header .icon{box-shadow:0 12px 24px -10px rgba(0,0
 .error-hint a{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;background:rgba(229,50,45,.10);border:1px solid rgba(229,50,45,.28);color:#c2410c;font-size:13px;font-weight:700;text-decoration:none}
 [data-theme="dark"] .error-hint a{color:#ff9a8b}
 .error-hint a:hover{background:rgba(229,50,45,.18)}
+.progress-label{text-align:right;font-size:11.5px;font-weight:700;color:var(--muted);margin-top:5px}
+.task-cancel{margin-left:8px}
 
 

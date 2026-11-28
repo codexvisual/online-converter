@@ -302,6 +302,7 @@ function showErrorHint(panel,id,label){
 }
 function friendlyError(panel,e){
   const msg=String((e&&e.message)||e||'Unknown error');
+  if(msg==='CANCELLED'){ setStatus(panel,'Cancelled — no download was generated.','info'); return; }
   const low=msg.toLowerCase();
   if(/encrypt|password|protected|decrypt|owner/.test(low)){
     setStatus(panel,'This file is password protected. Unlock it first — your original file is untouched.','error');
@@ -314,8 +315,34 @@ function friendlyError(panel,e){
     setStatus(panel,msg,'error');
   }
 }
-function showProgress(panel,on){ const el=panel.querySelector('.progress'); if(!el)return; el.classList.toggle('show',on); if(!on){const b=el.querySelector('div'); if(b)b.style.width='0%';} }
-function setProgress(panel,p){ const el=panel.querySelector('.progress'); if(!el)return; const b=el.querySelector('div'); if(b)b.style.width=Math.min(100,Math.max(0,p))+'%'; }
+function showProgress(panel,on){
+  const el=panel.querySelector('.progress'); if(!el)return;
+  el.classList.toggle('show',on);
+  let lab=panel.querySelector('.progress-label');
+  if(on&&!lab){ lab=document.createElement('div'); lab.className='progress-label'; lab.textContent='0%'; el.parentNode.insertBefore(lab,el.nextSibling); }
+  if(!on){ const b=el.querySelector('div'); if(b)b.style.width='0%'; if(lab)lab.remove(); }
+}
+function setProgress(panel,p){
+  const el=panel.querySelector('.progress'); if(!el)return;
+  const v=Math.min(100,Math.max(0,Math.round(p)));
+  const b=el.querySelector('div'); if(b)b.style.width=v+'%';
+  const lab=panel.querySelector('.progress-label'); if(lab)lab.textContent=v+'%';
+}
+function taskController(panel,btn){
+  const ctl={cancelled:false,btn:btn};
+  let cb=panel.querySelector('.task-cancel');
+  if(!cb){
+    cb=document.createElement('button'); cb.className='btn btn-ghost task-cancel'; cb.type='button'; cb.hidden=true;
+    cb.innerHTML='<i class="fa-solid fa-xmark"></i> Cancel';
+    const a=panel.querySelector('.actions'); if(a)a.appendChild(cb); else panel.appendChild(cb);
+  }
+  ctl.cancelBtn=cb;
+  cb.onclick=()=>{ ctl.cancelled=true; cb.disabled=true; setStatus(panel,'Cancelling after the current step…','info'); };
+  ctl.start=()=>{ ctl.cancelled=false; cb.hidden=false; cb.disabled=false; if(btn)btn.disabled=true; showProgress(panel,true); setProgress(panel,0); };
+  ctl.check=()=>{ if(ctl.cancelled) throw new Error('CANCELLED'); };
+  ctl.done=()=>{ cb.hidden=true; if(btn)btn.disabled=false; showProgress(panel,false); };
+  return ctl;
+}
 
 function createDropzone(panel,{accept,multiple,onFiles,core=true}){
   const dz=document.createElement('div');
@@ -1324,14 +1351,15 @@ INITERS.merge = function(panel){
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-object-group"></i> Merge files';
   btn.addEventListener('click', async()=>{
     if(files.length<2){setStatus(panel,'Need at least 2 files (PDF or images).','error');return;}
+    const ctl=taskController(panel,btn); ctl.start();
     try{
-      showProgress(panel,true);
       const {PDFDocument}=PDFLib;
       const mode=(panel.querySelector('#mgSize')||{}).value||'first';
       const margin=(panel.querySelector('#mgMargin')||{}).value||24;
       let target=null;
       const merged=await PDFDocument.create();
       for(let i=0;i<files.length;i++){
+        ctl.check();
         let doc=await fileToPdf(files[i],files[i]._rotation||0);
         if(mode==='first'){
           if(i===0){
@@ -1351,7 +1379,7 @@ INITERS.merge = function(panel){
       offerDownload(panel, new Blob([out],{type:'application/pdf'}),'merged.pdf');
       setStatus(panel,'Merged '+files.length+' file'+(files.length===1?'':'s')+' successfully!','success');
     }catch(e){friendlyError(panel,e);}
-    finally{showProgress(panel,false);}
+    finally{ctl.done();}
   });
   actions.appendChild(btn);
   panel.insertBefore(actions, panel.querySelector('.status'));
@@ -1498,8 +1526,8 @@ INITERS.compress = function(panel){
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-compress"></i> Compress PDF';
   btn.addEventListener('click', async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
+    const ctl=taskController(panel,btn); ctl.start();
     try{
-      showProgress(panel,true);
       const level=panel.querySelector('#compLvl').value;
       const qSel=panel.querySelector('#compQ').value;
       const target=parseInt(panel.querySelector('#compTarget').value)||0;
@@ -1515,7 +1543,7 @@ INITERS.compress = function(panel){
         const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
         const render=async(q,sc)=>{
           const doc=await PDFDocument.create();
-          for(let n=1;n<=pdf.numPages;n++){
+          for(let n=1;n<=pdf.numPages;n++){ ctl.check();
             const page=await pdf.getPage(n);
             const vp=page.getViewport({scale:sc});
             const canvas=document.createElement('canvas');
@@ -1552,7 +1580,7 @@ INITERS.compress = function(panel){
       setStatus(panel,already?'Already optimized — original file kept for download.':`Done. Original ${formatBytes(orig)} → ${formatBytes(out.byteLength)} (${pct}% smaller).`,already?'info':'success');
       setProgress(panel,100);
     }catch(e){friendlyError(panel,e);}
-    finally{showProgress(panel,false);}
+    finally{ctl.done();}
   });
   actions.appendChild(btn);
   panel.insertBefore(actions,panel.querySelector('.status'));
@@ -1587,7 +1615,7 @@ INITERS.batch = function(panel){
   btn.addEventListener('click',async()=>{
     if(files.length<1){setStatus(panel,'Add at least one PDF.','error');return;}
     try{
-        cancel=false; cancelBtn.disabled=false;
+        cancel=false; cancelBtn.disabled=false; btn.disabled=true;
       showProgress(panel,true); setProgress(panel,5);
       await waitForCore('PDFLib'); await waitForCore('JSZip');
       const {PDFDocument,StandardFonts,degrees,rgb}=PDFLib;
@@ -1629,9 +1657,9 @@ INITERS.batch = function(panel){
       }
       setProgress(panel,100);
       setStatus(panel,'Processed '+files.length+' file(s)!','success');
-        cancelBtn.disabled=true;
+        cancelBtn.disabled=true; btn.disabled=false;
     }catch(e){friendlyError(panel,e);}
-    finally{showProgress(panel,false);}
+    finally{btn.disabled=false; showProgress(panel,false);}
       cancelBtn.disabled=true;
   });
   actions.appendChild(btn);
@@ -4182,8 +4210,8 @@ INITERS.ocr = function(panel){
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-circle-check"></i> Run OCR';
   btn.addEventListener('click',async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
-    try{
-      showProgress(panel,true); setProgress(panel,5);
+    const ctl=taskController(panel,btn); ctl.start();
+    try{ setProgress(panel,5);
       await ensureLib('Tesseract');
       setStatus(panel,'OCR is loading… the first run may take a moment.','success');
       const lang=panel.querySelector('#ocrLang').value;
@@ -4194,6 +4222,7 @@ INITERS.ocr = function(panel){
       extracted=[];
       const canvas=document.createElement('canvas');
       for(const n of wanted){
+        ctl.check();
         const page=await pdf.getPage(n);
         const vp=page.getViewport({scale});
         canvas.width=vp.width; canvas.height=vp.height;
@@ -4231,7 +4260,7 @@ INITERS.ocr = function(panel){
       setProgress(panel,100);
       setStatus(panel,'OCR complete — '+extracted.length+' page(s) processed.','success');
     }catch(e){friendlyError(panel,e);}
-    finally{showProgress(panel,false);}
+    finally{ctl.done();}
   });
   actions.appendChild(btn);
   panel.insertBefore(actions,panel.querySelector('.status'));

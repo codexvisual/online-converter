@@ -221,16 +221,17 @@ function imageTool(panel,cfg){
       }catch(e){}
     })();
   }
+  const ctl=taskController(panel,actions.querySelector('button'));
   actions.querySelector('button').addEventListener('click',async()=>{
     if(!files.length){ setStatus(panel,t('status_select'),'error'); return; }
-    showProgress(panel,true); setProgress(panel,6);
+    ctl.start();
     try{
-      const items=await cfg.process(files,get,panel,extra,live);
+      const items=await cfg.process(files,get,panel,extra,live,ctl);
       setProgress(panel,100);
       await deliverItems(panel,items,cfg.zipName||'images');
       setStatus(panel,'Done · '+items.length+' image(s) ready.','success');
     }catch(e){ friendlyError(panel,e); }
-    finally{ showProgress(panel,false); }
+    finally{ ctl.done(); }
   });
   return {panel,extra:()=>extra,get,files:()=>files,live:()=>live};
 }
@@ -238,6 +239,7 @@ function imageTool(panel,cfg){
 async function processAll(files,get,cfg){
   const out=[];
   for(let i=0;i<files.length;i++){
+    if(cfg.ctl) cfg.ctl.check();
     const im=await decodeAny(await prepareImage(files[i]));
     const size=cfg.fullSize?cfg.fullSize(im,get):{w:im.width,h:im.height};
     const c=canvas(size.w,size.h), ctx=c.getContext('2d');
@@ -802,7 +804,7 @@ INITERS['image-upscale']=function(panel){
     fullSize:(im,get)=>{const f=Number(get('upF'))||2;return {w:Math.min(8000,Math.round(im.width*f)),h:Math.min(8000,Math.round(im.height*f))};},
     type:g=>g('upO')==='png'?'image/png':g('upO')==='webp'?'image/webp':'image/jpeg',quality:()=>0.95,
     name:(f,g)=>outName(f,'-upscaled',g('upO')==='png'?'png':g('upO')==='webp'?'webp':'jpg'),
-    process:(files,get,panel2)=>processAll(files,get,{panel:panel2,fullSize:(im,g)=>{const f=Number(g('upF'))||2;return {w:Math.min(8000,Math.round(im.width*f)),h:Math.min(8000,Math.round(im.height*f))};},render,type:g=>g('upO')==='png'?'image/png':g('upO')==='webp'?'image/webp':'image/jpeg',quality:()=>0.95,name:f=>outName(f,'-upscaled','png')})
+    process:(files,get,panel2,extra,live,ctl)=>processAll(files,get,{panel:panel2,ctl,fullSize:(im,g)=>{const f=Number(g('upF'))||2;return {w:Math.min(8000,Math.round(im.width*f)),h:Math.min(8000,Math.round(im.height*f))};},render,type:g=>g('upO')==='png'?'image/png':g('upO')==='webp'?'image/webp':'image/jpeg',quality:()=>0.95,name:f=>outName(f,'-upscaled','png')})
   });
   bindPresets(panel,p=>{const el=panel.querySelector('#upF');if(el)el.value=p;});
 };
@@ -823,7 +825,7 @@ INITERS['remove-bg']=function(panel){
     ]),
     fullSize:im=>{const s=Math.min(1,2000/Math.max(im.width,im.height));return {w:Math.round(im.width*s),h:Math.round(im.height*s)};},
     type:()=> 'image/png',quality:()=>1,name:f=>outName(f,'-nobg','png'),
-    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:im=>{const s=Math.min(1,2000/Math.max(im.width,im.height));return {w:Math.round(im.width*s),h:Math.round(im.height*s)};},render,type:()=> 'image/png',quality:()=>1,name:f=>outName(f,'-nobg','png')})
+    process:(files,get,panel,extra,live,ctl)=>processAll(files,get,{panel,ctl,fullSize:im=>{const s=Math.min(1,2000/Math.max(im.width,im.height));return {w:Math.round(im.width*s),h:Math.round(im.height*s)};},render,type:()=> 'image/png',quality:()=>1,name:f=>outName(f,'-nobg','png')})
   });
   bindPresets(panel,p=>{const v={'Auto remove':45,'Fine edges':20,'Aggressive':80}[p];if(v)panel.querySelector('#bgTol').value=v;});
 };
