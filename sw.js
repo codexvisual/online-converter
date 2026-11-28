@@ -1,16 +1,17 @@
 /* Online Converter — service worker (offline-first, caches libraries too) */
-const CACHE = 'oc-shell-v50';
+const CACHE = 'oc-shell-v51';
 const CORE = [
   './', './index.html', './css/style.css', './css/studio.css', './js/app.js', './js/i18n.js', './js/image-tools.js', './js/image-utils.js', './js/image-studio.js',
-  './about/', './contact/', './privacy-policy/', './terms/', './security/', './cookies/', './blog/', './press/', './studio/', './tools/', './404.html', './sitemap.xml',
+  './about/', './contact/', './privacy-policy/', './terms/', './security/', './cookies/', './features/', './faq/', './pricing/', './blog/', './press/', './studio/', './tools/', './404.html', './sitemap.xml',
   './manifest.json',
-  './assets/logo-small.png', './assets/favicon.png',
+  './assets/logo-small.png', './assets/favicon.png', './assets/og-image.png',
   './assets/icon-192.png', './assets/icon-512.png',
   './assets/fontawesome/css/all.min.css',
   './assets/fontawesome/webfonts/fa-solid-900.woff2',
   './assets/fontawesome/webfonts/fa-brands-400.woff2',
   './assets/fonts/inter-latin.woff2',
-  './assets/vendor/pdf-lib-encrypt.js'
+  './assets/fonts/NotoSansBengali.ttf', './assets/fonts/NotoSansDevanagari.ttf', './assets/fonts/NotoSansArabic.ttf',
+  './assets/vendor/pdf-lib-encrypt.js', './assets/vendor/fontkit.umd.min.js', './assets/vendor/regenerator-runtime.js', './assets/vendor/purify.min.js'
 ];
 
 /* Third-party libraries are cached too, so the tools work offline. */

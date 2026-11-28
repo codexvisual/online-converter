@@ -248,7 +248,7 @@ function initHomeDrop(){
     const picks=isPdf?['merge','split','compress','rotate','edit','pdf-to-word']:['jpg-to-pdf','word-to-pdf','excel-to-pdf','ppt-to-pdf','html-to-pdf'];
     const wrap=document.createElement('div'); wrap.className='overlay';
     wrap.innerHTML='<div class="feedback-box" role="dialog" aria-modal="true"><h3>'+escapeHtml(f.name)+'</h3><p>'+t('drop_title')+'</p><div class="suggest-grid">'
-      +picks.map(id=>{const tool=TOOLS.find(x=>x.id===id);return '<button class="suggest-item" data-id="'+id+'"><i class="fa-solid '+tool.icon+'"></i><span>'+escapeHtml(tool.name)+'</span></button>';}).join('')
+      +picks.map(id=>{const tool=TOOLS.find(x=>x.id===id);return '<button class="suggest-item" data-id="'+id+'"><i class="fa-solid '+tool.icon+'"></i><span>'+escapeHtml(t('tool_'+tool.id+'_name'))+'</span></button>';}).join('')
       +'</div><div class="actions"><button class="btn btn-ghost" id="sgClose">'+t('feedback_cancel')+'</button></div></div>';
     document.body.appendChild(wrap);
     wrap.querySelectorAll('.suggest-item').forEach(b=>b.addEventListener('click',()=>{navigate('#/tool/'+b.dataset.id);wrap.remove();}));
@@ -263,8 +263,16 @@ function initShortcuts(){
     const typing=tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable;
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
       e.preventDefault();
-      const s=document.getElementById('headerSearchInput')||document.getElementById('searchInput')||document.getElementById('appsSearch');
-      if(s){ s.focus(); if(s.select) s.select(); }
+      const visible=[...document.querySelectorAll('#headerSearchInput,#searchInput,#appsSearch,input[type="search"]')]
+        .find(el=>el && el.offsetParent!==null && !el.disabled);
+      if(visible){ visible.focus(); if(visible.select) visible.select(); }
+      else if(!['#/','#'].includes(currentHash())){
+        navigate('#/');
+        setTimeout(()=>{ const s=document.getElementById('searchInput'); if(s){ s.focus(); if(s.select) s.select(); } },120);
+      } else {
+        const b=document.getElementById('menuBtn'); if(b) b.click();
+        setTimeout(()=>{ const s=document.getElementById('appsSearch'); if(s){ s.focus(); if(s.select) s.select(); } },120);
+      }
       return;
     }
     if(e.key==='Escape'){
@@ -301,7 +309,8 @@ function offerDownload(panel,blob,name){
   a.click();
   toast('Ready: '+name,'success');
 }
-function setStatus(panel,msg,type){ const el=panel.querySelector('.status'); if(type==='error') window.__ocLastError=msg; if(!el)return; el.textContent=msg; el.className='status show '+(type||''); if(type!=='error'){ const h=panel.querySelector('.error-hint'); if(h) h.remove(); } }
+const STATUS_KEYS={"Add at least one PDF.": "st_0", "Cancelled — no download was generated.": "st_1", "Cancelled. No download generated.": "st_2", "Cancelling after the current file…": "st_3", "Cancelling after the current step…": "st_4", "Cannot remove every page.": "st_5", "Choose an angle first — click 90° left/right or drag the dial.": "st_6", "Converted slide text only — original layout is not preserved.": "st_7", "Converted to Markdown!": "st_8", "Converted to grayscale!": "st_9", "Converted — image-based PDF; text is not selectable.": "st_10", "Converted!": "st_11", "Converting slides…": "st_12", "Copy failed — select the text manually.": "st_13", "Could not read that file.": "st_14", "Create a signature first.": "st_15", "Done!": "st_16", "Drag on the page to mark areas to redact.": "st_17", "Drag the crop box to select the area.": "st_18", "Draw at least one redaction box.": "st_19", "Enter HTML first.": "st_20", "Enter a password.": "st_21", "Enter page numbers to extract.": "st_22", "Enter page numbers to remove.": "st_23", "Enter watermark text.": "st_24", "Flattened!": "st_25", "Form saved!": "st_26", "Live translation ready — choose a format and download.": "st_27", "Load a PDF first.": "st_28", "Loading PDF…": "st_29", "Maximum 20 files per batch. Remove some first.": "st_30", "Metadata loaded. Edit and apply.": "st_31", "Metadata saved!": "st_32", "Metadata stripped from a fresh copy of the original.": "st_33", "Need at least 2 files (PDF or images).": "st_34", "No readable text found — this PDF may be a scan. Use the OCR PDF tool first.": "st_35", "No readable text found. Use OCR PDF first for scanned files.": "st_36", "No text extracted.": "st_37", "No text to apply.": "st_38", "No valid pages in that range.": "st_39", "Not enough readable text to summarize.": "st_40", "Nothing to copy yet.": "st_41", "Nothing to summarize. Try OCR for scanned files.": "st_42", "OCR is loading… the first run may take a moment.": "st_43", "Order reset.": "st_44", "Overlay-only mode — text is still selectable underneath. Use Flatten for real redaction.": "st_45", "PDF loaded. Click any text to edit it, or click empty space to add new text.": "st_46", "Prepared for archiving. Not a certified PDF/A file.": "st_47", "Protected with permissions!": "st_48", "Reading PDF…": "st_49", "Run summarize first.": "st_50", "Select a DOCX first.": "st_51", "Select a PDF first.": "st_52", "Select a PPTX first.": "st_53", "Select an XLSX first.": "st_54", "Select an image.": "st_55", "Select both PDFs first.": "st_56", "Select images first.": "st_57", "Source and target language are the same.": "st_58", "Split complete!": "st_59", "This PDF appears to be damaged. Try the Repair PDF tool.": "st_60", "This file is password protected. Unlock it first — your original file is untouched.": "st_61", "Translating live preview…": "st_62", "Translation cancelled — nothing was sent.": "st_63", "Type text to find first.": "st_64", "Unlocked!": "st_65", "Upload a PDF with readable text first.": "st_66"};
+function setStatus(panel,msg,type){ if(STATUS_KEYS[msg]) msg=t(STATUS_KEYS[msg]); const el=panel.querySelector('.status'); if(type==='error') window.__ocLastError=msg; if(!el)return; el.textContent=msg; el.className='status show '+(type||''); if(type!=='error'){ const h=panel.querySelector('.error-hint'); if(h) h.remove(); } }
 function isEncryptedPdf(bytes){
   try{ return /\/Encrypt/.test(new TextDecoder('latin1').decode(bytes)); }catch(e){ return false; }
 }
@@ -1268,30 +1277,31 @@ function showComingSoonModal(t){
   const btn=wrap.querySelector('.oc-soon-close'); if(btn) btn.focus();
 }
 
-function makeCard(t){
+function makeCard(tool){
+  const nm=t('tool_'+tool.id+'_name'), ds=t('tool_'+tool.id+'_desc');
   const card=document.createElement('a');
   card.className='card';
-  card.href=siteBase()+'tools/'+t.id+'/';
+  card.href=siteBase()+'tools/'+tool.id+'/';
   card.tabIndex=0;
   card.setAttribute('role','link');
-  card.dataset.name=t.name;
-  card.dataset.toolId=t.id;
-  card.dataset.title=t.name;
-  card.dataset.desc=t.desc;
-  card.dataset.search=(t.name+' '+t.desc+' '+t.cat).toLowerCase();
-  card.dataset.cat=t.cat;
-  card.innerHTML=`<div class="icon"><i class="fa-solid ${t.icon}"></i></div><h3>${escapeHtml(t.name)}</h3><p>${escapeHtml(t.desc)}</p>`;
-  if(t.comingSoon===true || !INITERS[t.id]){
+  card.dataset.name=tool.name;
+  card.dataset.toolId=tool.id;
+  card.dataset.title=tool.name;
+  card.dataset.desc=tool.desc;
+  card.dataset.search=(tool.name+' '+tool.desc+' '+tool.cat).toLowerCase();
+  card.dataset.cat=tool.cat;
+  card.innerHTML=`<div class="icon"><i class="fa-solid ${tool.icon}"></i></div><h3>${escapeHtml(nm)}</h3><p>${escapeHtml(ds)}</p>`;
+  if(tool.comingSoon===true || !INITERS[tool.id]){
     const badge=document.createElement('span'); badge.className='card-badge'; badge.textContent='Coming Soon'; card.appendChild(badge);
   }
-  if(t.id==='translate'){
+  if(tool.id==='translate'){
     const badge=document.createElement('span'); badge.className='card-badge online-badge'; badge.textContent='Online service'; card.appendChild(badge);
   }
-  paintIcon(card.querySelector('.icon'),t.id,t.cat);
+  paintIcon(card.querySelector('.icon'),tool.id,tool.cat);
   const open=e=>{
     if(e) e.preventDefault();
-    if(t.comingSoon===true || !INITERS[t.id]){ showComingSoonModal(t); return; }
-    navigate('#/tool/'+t.id);
+    if(tool.comingSoon===true || !INITERS[tool.id]){ showComingSoonModal(t); return; }
+    navigate('#/tool/'+tool.id);
   };
   card.addEventListener('click',open);
   card.addEventListener('keydown',e=>{
@@ -1336,13 +1346,17 @@ function renderTool(root,id){
   wrap.className='tool-page container';
   const header=document.createElement('div');
   header.className='tool-header';
-  header.innerHTML=`<div class="icon"><i class="fa-solid ${tool.icon}"></i></div><div class="tool-header__text"><nav class="tool-crumb" aria-label="Breadcrumb"><a href="#/" data-i18n="footer_home">${t('footer_home')}</a><i class="fa-solid fa-chevron-right"></i><a href="#/tools" data-i18n="all_tools">${t('all_tools')}</a><i class="fa-solid fa-chevron-right"></i><span data-i18n="${CAT_I18N[tool.cat]||'filter_all'}">${catLabel(tool.cat)}</span></nav><h1>${escapeHtml(tool.name)}${tool.id==='translate'?' <span class="online-badge">Online service</span>':''}</h1><p>${escapeHtml(tool.desc)}</p></div>`;
+  header.innerHTML=`<div class="icon"><i class="fa-solid ${tool.icon}"></i></div><div class="tool-header__text"><nav class="tool-crumb" aria-label="Breadcrumb"><a href="#/" data-i18n="footer_home">${t('footer_home')}</a><i class="fa-solid fa-chevron-right"></i><a href="#/tools" data-i18n="all_tools">${t('all_tools')}</a><i class="fa-solid fa-chevron-right"></i><span data-i18n="${CAT_I18N[tool.cat]||'filter_all'}">${catLabel(tool.cat)}</span></nav><h1>${escapeHtml(t('tool_'+tool.id+'_name'))}${tool.id==='translate'?' <span class="online-badge">'+t('online_service')+'</span>':''}</h1><p>${escapeHtml(t('tool_'+tool.id+'_desc'))}</p></div>`;
   paintIcon(header.querySelector('.icon'),tool.id,tool.cat);
   wrap.appendChild(header);
   const panel=document.createElement('div');
   panel.className='panel';
   wrap.appendChild(panel);
   root.appendChild(wrap);
+  const how=document.createElement('section');
+  how.className='tool-howto container';
+  how.innerHTML='<h2>'+t('howto_title')+'</h2><p>'+escapeHtml(t('howto_prefix')+' '+t('tool_'+tool.id+'_name')+', '+t('howto_suffix')+' '+t('tool_'+tool.id+'_desc'))+'</p>';
+  wrap.appendChild(how);
 
   const status=document.createElement('div'); status.className='status'; status.setAttribute('role','status'); status.setAttribute('aria-live','polite'); panel.appendChild(status);
   // progress added by init maybe; ensure
@@ -3791,7 +3805,12 @@ const INFO = {
   contact:{title:'Contact us',icon:'fa-envelope',body:'Questions, feedback or business enquiries? Email us at <a href="mailto:support@filofa.com">support@filofa.com</a> or visit filofa.com. We usually reply within one business day.'},
   faq:{title:'Frequently asked questions',icon:'fa-circle-question',body:'Are my files uploaded? No — files are processed locally in your browser. Translate PDF sends extracted text to an online service only after you agree. Is it free? Yes, all tools are free. Do I need an account? No. Which formats are supported? PDF, DOCX, XLSX, PPTX, JPG, PNG and HTML.'},
   features:{title:'Features',icon:'fa-star',body:'Merge, split, compress, convert, edit, sign, protect and organize PDFs. Convert between PDF and Word, Excel, PowerPoint, JPG and HTML. Files are processed locally in your browser; Translate PDF uses an online service after consent.'},
-  pricing:{title:'100% free',icon:'fa-tag',body:'Online Converter is 100% free. There are no subscriptions, hidden fees or file limits. Advanced server-side workflows are available through Filofa Technology on request.'}
+  pricing:{title:'100% free',icon:'fa-tag',body:'Online Converter is 100% free. There are no subscriptions, hidden fees or file limits. Advanced server-side workflows are available through Filofa Technology on request.'},
+  features:{title:'Features',icon:'fa-grid-2',body:'Online Converter brings 66 free PDF and image tools into one private, browser-based toolkit: merge, split, compress, convert, edit, sign, protect, OCR and more.'},
+  about:{title:'About us',icon:'fa-circle-info',body:'Online Converter is a free, browser-based PDF and image toolkit developed by Filofa Technology. Files are processed locally in your browser; Translate PDF sends extracted text to an online service only after you agree.'},
+  security:{title:'Security',icon:'fa-shield-halved',body:'Files are processed locally in your browser and are not stored by us. Translate PDF is the only exception: after you agree, extracted text is sent to a third-party translation service. Your PDF file itself is never uploaded.'},
+  'privacy-policy':{title:'Privacy policy',icon:'fa-shield-halved',body:'Files are processed locally in your browser and are not uploaded to our servers. Translate PDF is the one exception: after you agree, the extracted text is sent to a third-party translation service. Your PDF file is never uploaded. Nothing is sent before consent.'},
+  cookies:{title:'Cookie policy',icon:'fa-cookie-bite',body:'Online Converter does not set advertising or tracking cookies. We store only local preferences such as theme and language in your browser storage. Third-party translation services may set their own cookies if you use Translate PDF.'}
 };
 function renderInfo(root,key){
   const info=INFO[key]||INFO.about;
@@ -5074,18 +5093,48 @@ function ocMeta(key,val,content){
   if(!el){ el=document.createElement('meta'); el.setAttribute(key,val); document.head.appendChild(el); }
   el.setAttribute('content',content);
 }
+function setCanonical(url){
+  let el=document.querySelector('link[rel="canonical"]');
+  if(!el){ el=document.createElement('link'); el.setAttribute('rel','canonical'); document.head.appendChild(el); }
+  el.setAttribute('href',url);
+}
+function setJsonLd(data){
+  let el=document.getElementById('oc-jsonld');
+  if(data===null){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('script'); el.type='application/ld+json'; el.id='oc-jsonld'; document.head.appendChild(el); }
+  el.textContent=JSON.stringify(data);
+}
 function syncMeta(hash,title){
   if(!window.__OC_SPA__) return;
-  let desc='';
+  const base=location.href.split('#')[0];
+  setCanonical(base);
   const m=(hash||'').match(/^#\/tool\/([^/?#]+)/);
-  if(m){ const tool=TOOLS.find(x=>x.id===m[1]); if(tool) desc=tool.name+': '+tool.desc+' 100% free, private and client-side. No upload required.'; }
-  else if(hash==='#/tools') desc='Browse all 66 free PDF and image tools. Everything runs in your browser — no uploads, no sign-up, no watermarks.';
-  else if(hash==='#/studio'||(hash||'').startsWith('#/studio/')) desc='Edit, crop, resize, retouch and export images in your browser with Image Studio — a free, non-destructive photo editor.';
+  if(m){
+    const tool=TOOLS.find(x=>x.id===m[1]);
+    if(tool){
+      const nm=t('tool_'+tool.id+'_name');
+      setJsonLd({'@context':'https://schema.org','@graph':[
+        {'@type':'BreadcrumbList','itemListElement':[
+          {'@type':'ListItem','position':1,'name':t('footer_home'),'item':base},
+          {'@type':'ListItem','position':2,'name':t('all_tools'),'item':base+'tools/'},
+          {'@type':'ListItem','position':3,'name':nm,'item':base+'tools/'+tool.id+'/'}
+        ]},
+        {'@type':'FAQPage','mainEntity':[
+          {'@type':'Question','name':nm+' — '+t('faq_free_q'),'acceptedAnswer':{'@type':'Answer','text':t('faq_free_a')}},
+          {'@type':'Question','name':t('faq_upload_q'),'acceptedAnswer':{'@type':'Answer','text':t('faq_upload_a')}}
+        ]}
+      ]});
+    }
+  } else setJsonLd(null);
+  let desc='';
+  if(m){ const tool=TOOLS.find(x=>x.id===m[1]); if(tool) desc=t('tool_'+tool.id+'_name')+': '+t('tool_'+tool.id+'_desc')+' '+t('meta_suffix'); }
+  else if(hash==='#/tools') desc=t('meta_tools_desc');
+  else if(hash==='#/studio'||(hash||'').startsWith('#/studio/')) desc=t('meta_studio_desc');
   if(!desc) return;
   ocMeta('name','description',desc);
   ocMeta('property','og:title',title);
   ocMeta('property','og:description',desc);
-  ocMeta('property','og:url',location.href.split('#')[0]);
+  ocMeta('property','og:url',base);
   ocMeta('name','twitter:title',title);
   ocMeta('name','twitter:description',desc);
 }
@@ -5094,7 +5143,7 @@ function syncTitle(hash){
   const m=(hash||'').match(/^#\/tool\/([^/?#]+)/);
   const key=(hash||'').replace('#/','');
   let name='', suffix='';
-  if(m){ const tool=TOOLS.find(x=>x.id===m[1]); if(tool){ name=tool.name; suffix=' — Free Online Tool'; } }
+  if(m){ const tool=TOOLS.find(x=>x.id===m[1]); if(tool){ name=t('tool_'+tool.id+'_name'); suffix=' — '+t('meta_free_tool'); } }
   else if(hash==='#/tools') name=t('all_tools');
   else if(hash==='#/studio'||(hash||'').startsWith('#/studio/')) name='Image Studio — Free Online Photo Editor';
   else if(INFO[key]) name=INFO[key].title;
@@ -5316,7 +5365,7 @@ onReady(()=>{
   const appsGrid=document.querySelector('.apps-grid');
   if(appsGrid){
     const colors=['blue','purple','green','red','orange','yellow','teal','dark','indigo'];
-    appsGrid.innerHTML=TOOLS.map((t,i)=>'<a href="tools/'+t.id+'/" class="app-tile"><span class="app-icon"><i class="fa-solid '+t.icon+'"></i></span><span>'+escapeHtml(t.name)+'</span></a>').join('');
+    appsGrid.innerHTML=TOOLS.map((t,i)=>'<a href="tools/'+t.id+'/" class="app-tile"><span class="app-icon"><i class="fa-solid '+t.icon+'"></i></span><span>'+escapeHtml(window.t('tool_'+t.id+'_name'))+'</span></a>').join('');
     appsGrid.querySelectorAll('.app-tile').forEach(tile=>{
       const id=(tile.getAttribute('href')||'').split('/').filter(Boolean).pop();
       const t=TOOLS.find(x=>x.id===id);

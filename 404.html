@@ -6,6 +6,7 @@
 <title>Page Not Found — Online Converter</title>
 <meta name="description" content="The page you are looking for could not be found. Browse all 66 free PDF and image tools on Online Converter." />
 <meta name="robots" content="noindex" />
+<link rel="canonical" href="https://codexvisual.github.io/online-converter/" />
 <meta name="theme-color" content="#E5322D" />
 <style>
   :root{--ink:#16181d;--muted:#5b6270;--brand:#e5322d;--bg:#f6f7f9;--card:#fff;--border:#e3e6ec}
@@ -54,6 +55,18 @@
     document.querySelectorAll('.links a').forEach(function(a){
       a.setAttribute('href', base + a.getAttribute('href').replace(/^\//, ''));
     });
+    // Redirect unknown clean URLs back into the SPA so direct visits work on GitHub Pages.
+    var rel = p.slice(base.length).replace(/^\/+|\/+$/g, '');
+    var hash = '#/';
+    var tool = rel.match(/^tools\/([^/]+)$/);
+    if (tool) hash = '#/tool/' + tool[1];
+    else if (rel === 'tools' || rel === 'studio' ||
+             /^(about|contact|privacy-policy|terms|security|cookies|features|faq|pricing|blog|press)$/.test(rel)) {
+      hash = '#/' + rel;
+    }
+    if (rel) {
+      location.replace(base + hash);
+    }
   })();
 </script>
 </body>

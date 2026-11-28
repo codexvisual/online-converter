@@ -44,11 +44,11 @@ function toolPage(t){
 <meta property="og:description" content="${esc(t.metaDescription)}" />
 <meta property="og:url" content="${url}" />
 <meta property="og:type" content="website" />
-<meta property="og:image" content="https://codexvisual.github.io/online-converter/assets/icon-512.png" />
+<meta property="og:image" content="https://codexvisual.github.io/online-converter/assets/og-image.png" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${esc(t.title)}" />
 <meta name="twitter:description" content="${esc(t.metaDescription)}" />
-<meta name="twitter:image" content="https://codexvisual.github.io/online-converter/assets/icon-512.png" />
+<meta name="twitter:image" content="https://codexvisual.github.io/online-converter/assets/og-image.png" />
 <script type="application/ld+json">${JSON.stringify(jsonld)}</script>
 <link rel="icon" type="image/png" href="${base}assets/favicon.png" />
 <link rel="stylesheet" href="${base}assets/fontawesome/css/all.min.css" />
@@ -63,10 +63,10 @@ function toolPage(t){
   <nav class="tool-crumb" aria-label="Breadcrumb"><a href="./">Home</a> <i class="fa-solid fa-chevron-right"></i> <span>${esc(t.title)}</span></nav>
 </div>
 <div id="app"><div class="container" style="padding:28px 0"><h1>${esc(t.title)}${t.id==='translate'?' <span class="online-badge">Online service</span>':''}</h1><p style="max-width:760px;color:var(--muted)">${esc(t.metaDescription)}</p></div></div>
-<div class="ad-slot" aria-label="Advertisement" style="min-height:90px;margin:24px auto;max-width:880px"></div>
 <section class="seo-block container" style="padding:40px 20px;max-width:880px">
   <p class="seo-lead">${esc(t.longDesc)}</p>
   <p>Before you begin, gather the files you want to work with and keep an untouched copy of the originals. ${t.id==='translate'?'This tool uses an online service: extracted text is sent only after you agree.':'There is no sign-up and no waiting room: the tool opens instantly and runs on your device.'} Very large files depend on your computer's available memory, so close unused tabs if a document is unusually big.</p>
+  <p class="how-to-intro">${esc(t.howToSteps.join(' '))}</p>
   <h2>How to Use ${esc(t.title)}</h2>
   <ol>${t.howToSteps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
   <h2>Key Features</h2>
@@ -130,7 +130,7 @@ function toolsIndexPage(){
 <meta property="og:description" content="Browse all 66 free PDF and image tools. No uploads, no sign-up, no watermarks." />
 <meta property="og:url" content="${url}" />
 <meta property="og:type" content="website" />
-<meta property="og:image" content="https://codexvisual.github.io/online-converter/assets/icon-512.png" />
+<meta property="og:image" content="https://codexvisual.github.io/online-converter/assets/og-image.png" />
 <meta name="twitter:card" content="summary_large_image" />
 <script type="application/ld+json">${JSON.stringify(jsonld)}</script>
 <link rel="icon" type="image/png" href="${base}assets/favicon.png" />
@@ -186,7 +186,7 @@ sm+=`<url><loc>${base}/</loc><lastmod>${lastmod}</lastmod><priority>1.0</priorit
 sm+=`<url><loc>${base}/studio/</loc><lastmod>${lastmod}</lastmod><priority>0.9</priority></url>\n`;
 sm+=`<url><loc>${base}/tools/</loc><lastmod>${lastmod}</lastmod><priority>0.9</priority></url>\n`;
 for(const t of data) sm+=`<url><loc>${base}/tools/${t.slug}/</loc><lastmod>${lastmod}</lastmod><priority>0.7</priority></url>\n`;
-for(const p of ['about','contact','privacy-policy','terms','security','cookies','blog','press']) sm+=`<url><loc>${base}/${p}/</loc><lastmod>${lastmod}</lastmod><priority>0.5</priority></url>\n`;
+for(const p of ['about','contact','privacy-policy','terms','security','cookies','features','faq','pricing','blog','press']) sm+=`<url><loc>${base}/${p}/</loc><lastmod>${lastmod}</lastmod><priority>0.5</priority></url>\n`;
 sm+='</urlset>\n';
 fs.writeFileSync(path.join(OUT,'sitemap.xml'), sm);
 console.log('built', data.length, 'tool pages at root');
