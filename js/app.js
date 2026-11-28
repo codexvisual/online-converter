@@ -1139,6 +1139,27 @@ function paintIcon(el,id,cat){
   el.style.setProperty('--ic1',p[0]);el.style.setProperty('--ic2',p[1]);el.style.setProperty('--ic3',p[2]);
 }
 
+function showComingSoonModal(t){
+  const old=document.querySelector('.oc-soon-modal'); if(old) old.remove();
+  const wrap=document.createElement('div'); wrap.className='oc-soon-modal';
+  wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true');
+  wrap.innerHTML='<div class="oc-soon-backdrop"></div><div class="oc-soon-dialog">'
+    +'<button class="oc-soon-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>'
+    +'<div class="oc-soon-icon"><i class="fa-solid fa-hammer"></i></div>'
+    +'<h2>Coming Soon</h2>'
+    +'<p><strong>'+escapeHtml(t.name)+'</strong> is still being built. Your files are safe — no workspace has been opened. Try one of the other 66 ready-to-use tools in the meantime.</p>'
+    +'<div class="actions"><button class="btn btn-primary" type="button" data-act="browse"><i class="fa-solid fa-grid-2"></i> Browse all tools</button>'
+    +'<a class="btn btn-ghost" href="mailto:support@filofa.com?subject='+encodeURIComponent('Tool request: '+t.name)+'">Request this tool</a></div></div>';
+  document.body.appendChild(wrap);
+  const close=()=>{wrap.remove();document.removeEventListener('keydown',onKey);};
+  const onKey=e=>{if(e.key==='Escape')close();};
+  wrap.querySelector('.oc-soon-close').addEventListener('click',close);
+  wrap.querySelector('.oc-soon-backdrop').addEventListener('click',close);
+  wrap.querySelector('[data-act="browse"]').addEventListener('click',()=>{close();navigate('#/tools');});
+  document.addEventListener('keydown',onKey);
+  const btn=wrap.querySelector('.oc-soon-close'); if(btn) btn.focus();
+}
+
 function makeCard(t){
   const card=document.createElement('a');
   card.className='card';
@@ -1156,7 +1177,11 @@ function makeCard(t){
     const badge=document.createElement('span'); badge.className='card-badge'; badge.textContent='Coming Soon'; card.appendChild(badge);
   }
   paintIcon(card.querySelector('.icon'),t.id,t.cat);
-  const open=e=>{ if(e) e.preventDefault(); navigate('#/tool/'+t.id); };
+  const open=e=>{
+    if(e) e.preventDefault();
+    if(t.comingSoon===true || !INITERS[t.id]){ showComingSoonModal(t); return; }
+    navigate('#/tool/'+t.id);
+  };
   card.addEventListener('click',open);
   card.addEventListener('keydown',e=>{
     if(e.key==='Enter'||e.key===' '||e.key==='Spacebar'){ e.preventDefault(); open(); }

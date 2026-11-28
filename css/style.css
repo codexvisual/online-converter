@@ -907,12 +907,22 @@ html[data-theme="dark"] .tool-header .icon{box-shadow:0 12px 24px -10px rgba(0,0
 .hero-studio span{font-weight:600;opacity:.9}
 
 /* ============ Coming soon states ============ */
-.card-badge{position:absolute;top:10px;right:10px;padding:4px 9px;border-radius:999px;background:rgba(217,119,6,.14);color:#b45309;font-size:10.5px;font-weight:800;letter-spacing:.02em;border:1px solid rgba(217,119,6,.28)}
-[data-theme="dark"] .card-badge{background:rgba(251,191,36,.14);color:#fbbf24}
+.card-badge{position:absolute;top:10px;right:10px;padding:4px 9px;border-radius:999px;background:linear-gradient(135deg,#f97316,#e5322d);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 2px 8px -2px rgba(229,50,45,.6)}
 .empty-state{text-align:center;padding:56px 24px;max-width:520px;margin:0 auto}
 .empty-state__icon{width:64px;height:64px;margin:0 auto 18px;border-radius:18px;display:grid;place-items:center;font-size:26px;background:rgba(217,119,6,.13);color:#d97706}
 .empty-state h2{font-size:20px;margin:0 0 10px}
 .empty-state p{color:var(--muted);line-height:1.65;margin:0 0 22px}
 .empty-state .actions{justify-content:center}
+
+/* Coming-soon modal */
+.oc-soon-modal{position:fixed;inset:0;z-index:10001;display:grid;place-items:center;padding:20px}
+.oc-soon-backdrop{position:absolute;inset:0;background:rgba(8,10,16,.62);backdrop-filter:blur(4px)}
+.oc-soon-dialog{position:relative;width:min(440px,100%);background:var(--card);border:1px solid var(--border);border-radius:18px;padding:32px 28px 26px;text-align:center;box-shadow:0 24px 70px -20px rgba(0,0,0,.55)}
+.oc-soon-close{position:absolute;top:12px;right:12px;width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;font-size:16px}
+.oc-soon-close:hover{background:rgba(127,127,127,.14)}
+.oc-soon-icon{width:60px;height:60px;margin:0 auto 16px;border-radius:18px;display:grid;place-items:center;font-size:25px;color:#fff;background:linear-gradient(135deg,#f97316,#e5322d)}
+.oc-soon-dialog h2{font-size:22px;margin:0 0 10px}
+.oc-soon-dialog p{color:var(--muted);line-height:1.65;margin:0 0 22px;font-size:14px}
+.oc-soon-dialog .actions{justify-content:center}
 
 
