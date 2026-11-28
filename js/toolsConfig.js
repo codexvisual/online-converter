@@ -2584,12 +2584,12 @@ window.TOOLS_CONFIG = [
   {
     "id": "image-resize",
     "slug": "image-resize",
-    "title": "Resize IMAGE",
-    "name": "Resize IMAGE",
+    "title":"Resizer",
+    "name":"Resizer",
     "desc": "Define dimensions by percent or pixel and resize your images.",
     "icon": "fa-expand",
     "category": "Image Tools",
-    "metaDescription": "Resize IMAGE: Define dimensions by percent or pixel and resize your images. 100% free, private and client-side. No upload required.",
+    "metaDescription":"Resizer: Define dimensions by percent or pixel and resize your images. 100% free, private and client-side. No upload required.",
     "keywords": [
       "resize image",
       "image resize",
@@ -2599,7 +2599,7 @@ window.TOOLS_CONFIG = [
       "private",
       "no upload"
     ],
-    "longDesc": "Resize IMAGE is a free, browser-based tool that lets you define dimensions by percent or pixel and resize your images — without uploading your files anywhere. All processing happens locally in your browser using modern web technologies, so your documents and images stay completely private.",
+    "longDesc":"Resizer is a free, browser-based tool that lets you define dimensions by percent or pixel and resize your images — without uploading your files anywhere. All processing happens locally in your browser, so your images stay completely private.",
     "howToSteps": [
       "Upload your image.",
       "Adjust the settings for the chosen tool.",

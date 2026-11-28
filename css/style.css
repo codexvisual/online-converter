@@ -938,4 +938,17 @@ html[data-theme="dark"] .tool-header .icon{box-shadow:0 12px 24px -10px rgba(0,0
 .progress-label{text-align:right;font-size:11.5px;font-weight:700;color:var(--muted);margin-top:5px}
 .task-cancel{margin-left:8px}
 
-
+/* ============ Mobile/tablet accordion navigation ============ */
+@media (max-width:900px){
+  .nav-has-dropdown{border-bottom:1px solid var(--border)}
+  .nav-has-dropdown>.nav-link{margin:4px 0;background:rgba(127,127,127,.06);border-radius:10px;font-weight:800}
+  .nav-has-dropdown>.nav-link>.fa-chevron-down{transition:transform .2s ease}
+  .nav-has-dropdown.open>.nav-link>.fa-chevron-down{transform:rotate(180deg)}
+  .nav-dropdown,.nav-dropdown--full,.nav-has-dropdown.open>.nav-dropdown,.nav-has-dropdown.open>.nav-dropdown--full{position:static;transform:none;width:100%;box-shadow:none;border:0;display:block;max-height:0;overflow:hidden;opacity:0;padding:0;transition:max-height .3s ease,opacity .2s ease,padding .2s ease}
+  .nav-has-dropdown.open>.nav-dropdown,.nav-has-dropdown.open>.nav-dropdown--full{max-height:72vh;overflow:auto;opacity:1;padding:4px 0 12px}
+  .nav-dropdown .nav-col{width:100%;min-width:0;padding:0}
+  .nav-dropdown .nav-col+.nav-col{margin-top:8px;border-top:1px solid var(--border);padding-top:8px}
+  .nav__title{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px}
+  .nav-dropdown a{display:flex;align-items:center;gap:9px;min-height:46px;padding:11px 10px;border-radius:9px;font-size:14px}
+  .nav-dropdown a:active{background:rgba(229,50,45,.1)}
+}

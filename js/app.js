@@ -64,7 +64,7 @@ const TOOLS = [
   {id:'redact',name:'Redact PDF',desc:'Permanently hide sensitive content in PDFs.',icon:'fa-eye-slash',cat:'PDF Security',impl:true},
   {id:'pdf-forms',name:'PDF Forms',desc:'Fill and save editable PDF form fields.',icon:'fa-square-check',cat:'Edit PDF',impl:true},
   {id:'image-compress',name:'Compress IMAGE',desc:'Compress JPG, PNG, SVG and GIF images while saving space and maintaining quality.',icon:'fa-compress',cat:'Image Tools',impl:true},
-  {id:'image-resize',name:'Resize IMAGE',desc:'Define dimensions by percent or pixel and resize your images.',icon:'fa-expand',cat:'Image Tools',impl:true},
+  {id:'image-resize',name:'Resizer',desc:'Define dimensions by percent or pixel and resize your images.',icon:'fa-expand',cat:'Image Tools',impl:true},
   {id:'image-crop',name:'Crop IMAGE',desc:'Crop images with a visual rectangle editor or exact pixels.',icon:'fa-crop',cat:'Image Tools',impl:true},
   {id:'image-to-jpg',name:'Convert to JPG',desc:'Turn PNG, GIF, TIF, PSD, SVG, WEBP, HEIC and RAW images into JPG.',icon:'fa-file-image',cat:'Image Tools',impl:true},
   {id:'jpg-to-image',name:'Convert from JPG',desc:'Turn JPG images into PNG or animated GIF.',icon:'fa-images',cat:'Image Tools',impl:true},
