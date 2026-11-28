@@ -92,7 +92,7 @@ const TOOLS = [
 function $(sel,root=document){return root.querySelector(sel);}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function formatBytes(b){if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1)+' KB';return (b/1048576).toFixed(1)+' MB';}
-function downloadBlob(blob,name){ if(window.saveAs) saveAs(blob,name); else { const u=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000);} }
+function downloadBlob(blob,name){ if(!window.saveAs) ensureLib('saveAs').catch(()=>{}); if(window.saveAs) saveAs(blob,name); else { const u=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000);} }
 
 /* ---------- Advanced UX: toasts, theme, recents ---------- */
 function toast(message,type='info',ms=3400){
@@ -436,6 +436,9 @@ function createDropzone(panel,{accept,multiple,onFiles,core=true}){
 }
 
 const LIB_URLS={
+  PDFLib:['assets/vendor/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'],
+  pdfjsLib:['assets/vendor/pdf.min.js','https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'],
+  JSZip:['assets/vendor/jszip.min.js','https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'],
   docx:['assets/vendor/docx.iife.js','https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.iife.js'],
   XLSX:['assets/vendor/xlsx.full.min.js','https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'],
   PptxGenJS:['assets/vendor/pptxgen.bundle.js','https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'],
@@ -449,8 +452,6 @@ const LIB_URLS={
   DOMPurify:['assets/vendor/purify.min.js','https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js'],
   regeneratorRuntime:['assets/vendor/regenerator-runtime.js','https://cdn.jsdelivr.net/npm/regenerator-runtime@0.14.1/runtime.js'],
   fontkit:['assets/vendor/fontkit.umd.min.js','https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'],
-  "https://cdn.jsdelivr.net/npm/regenerator-runtime@0.14.1/runtime.js": "sha384-OUN/6TBQWJ0V9kHVpZgUpqrgWENHMWqIBFHq8UEwg41L3EKbh39nX+5wiDPH29A5",
-  "https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js": "sha384-2p6U+1mmqF10USehFeRiyG2ESG9FwIqN+jxULn5w9jjQIihSn9Pt13dVCn/Hawjn",
   saveAs:['assets/vendor/FileSaver.min.js','https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js']
 };
 const localScriptPromises={};
@@ -475,10 +476,24 @@ const LIB_SRI={
  "https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js": "sha384-RyBmXHdfZ/Uon+ud+/AqSyWpUWnKYt2tkRG/P4gWoRUGDU+qIAV3tGBPNlYTBZEF",
  "https://cdn.jsdelivr.net/npm/psd.js@3.9.2/dist/index.js": "sha384-sZ4a2y4Nl987yJ5Q6/ZvJ3EcqyidmEKvX6h6u66W26wbSX54+bL7nTYYW9b9sEW/",
  "https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js": "sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc",
+ "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js": "sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI",
+ "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js": "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e",
+ "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js": "sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG",
  "https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js": "sha384-PlRSzpewlarQuj5alIadXwjNUX+2eNMKwr0f07ShWYLy8B6TjEbm7ZlcN/ScSbwy"
 };
 const libPromises={};
+function pdfWorkerSetup(){
+  if(window.pdfjsLib&&pdfjsLib.GlobalWorkerOptions&&!pdfjsLib.GlobalWorkerOptions.workerSrc)
+    pdfjsLib.GlobalWorkerOptions.workerSrc=(window.__BASE_PATH__||'')+'assets/vendor/pdf.worker.min.js';
+}
+async function ensureCoreLibs(){
+  try{
+    await Promise.all([ensureLib('PDFLib'),ensureLib('pdfjsLib'),ensureLib('JSZip')]);
+    pdfWorkerSetup();
+  }catch(e){ /* tools will surface a clear error when they need the library */ }
+}
 function ensureLib(name,ms=20000){
+  if(name==='pdfjsLib') pdfWorkerSetup();
   if(window[name]) return Promise.resolve();
   if(!libPromises[name]) libPromises[name]=new Promise((resolve,reject)=>{
     const urls=Array.isArray(LIB_URLS[name])?LIB_URLS[name]:[LIB_URLS[name]];
@@ -492,7 +507,7 @@ function ensureLib(name,ms=20000){
       const cleanup=()=>{ done=true; clearTimeout(timer); sc.onload=null; sc.onerror=null; };
       sc.src=urls[idx++]; sc.async=true;
       if(LIB_SRI[sc.src]){ sc.integrity=LIB_SRI[sc.src]; sc.crossOrigin='anonymous'; }
-      sc.onload=()=>{ if(done)return; cleanup(); if(window[name]) resolve(); else { try{sc.remove();}catch(e){} tryNext(); } };
+      sc.onload=()=>{ if(done)return; cleanup(); pdfWorkerSetup(); if(window[name]) resolve(); else { try{sc.remove();}catch(e){} tryNext(); } };
       sc.onerror=()=>{ if(done)return; cleanup(); try{sc.remove();}catch(e){} tryNext(); };
       document.head.appendChild(sc);
     };
@@ -502,7 +517,9 @@ function ensureLib(name,ms=20000){
 }
 const thumbCache=new WeakMap();
 function waitForCore(name,ms=12000){
+  pdfWorkerSetup();
   if(window[name]) return Promise.resolve();
+  if(LIB_URLS[name]) return ensureLib(name,ms).then(()=>{ pdfWorkerSetup(); });
   return new Promise((res,rej)=>{
     const t0=Date.now();
     const iv=setInterval(()=>{
@@ -1864,7 +1881,7 @@ INITERS.rotate = function(panel){
 
 /* ---------- ORGANIZE ---------- */
 INITERS.organize = function(panel){
-  let files=[], order=[], rotations={}, thumbs={}, srcDoc=null;
+  let files=[], order=[], rotations={}, thumbs={}, srcDoc=null, pdfDoc=null, thumbObserver=null;
   const list=document.createElement('div'); list.className='file-list';
   createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:async f=>{
     files=[f[0]]; order=[]; rotations={}; thumbs={};
@@ -1873,16 +1890,8 @@ INITERS.organize = function(panel){
       const bytes=new Uint8Array(await files[0].arrayBuffer());
       srcDoc=await PDFLib.PDFDocument.load(bytes);
       order=srcDoc.getPageIndices().slice();
-      const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
-      const cv=document.createElement('canvas');
-      for(let n=1;n<=pdf.numPages;n++){
-        const pg=await pdf.getPage(n);
-        const vp=pg.getViewport({scale:0.45});
-        cv.width=vp.width; cv.height=vp.height;
-        await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
-        thumbs[n-1]=cv.toDataURL('image/jpeg',0.75);
-        setProgress(panel,10+80*n/pdf.numPages);
-      }
+      pdfDoc=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
+      // Thumbnails are rendered on demand by IntersectionObserver (see renderOrder).
       renderOrder();
       setStatus(panel,'Loaded '+order.length+' page(s). Drag to reorder, rotate or delete.','success');
     }catch(e){friendlyError(panel,e);}
@@ -1895,7 +1904,18 @@ INITERS.organize = function(panel){
   panel.insertBefore(hint,panel.querySelector('.status'));
   const orderBox=document.createElement('div'); orderBox.className='page-grid'; panel.insertBefore(orderBox,panel.querySelector('.status'));
   function renderOrder(){
+    if(thumbObserver){ thumbObserver.disconnect(); thumbObserver=null; }
     orderBox.innerHTML='';
+    if(typeof IntersectionObserver==='function'&&pdfDoc){
+      thumbObserver=new IntersectionObserver(entries=>{
+        entries.forEach(e=>{
+          if(!e.isIntersecting) return;
+          const el=e.target, idx=Number(el.dataset.idx);
+          thumbObserver.unobserve(el);
+          renderThumb(idx,el);
+        });
+      },{rootMargin:'250px'});
+    }
     order.forEach((idx,i)=>{
       const item=document.createElement('div'); item.className='page-tile'; item.draggable=true; item.dataset.i=String(i);
       item.innerHTML='<div class="page-tile__thumb">'+(thumbs[idx]?'<img src="'+thumbs[idx]+'" alt="Page '+(idx+1)+'">':'<i class="fa-solid fa-file-pdf"></i>')+'</div>'
@@ -1923,8 +1943,24 @@ INITERS.organize = function(panel){
         else if(a==='del'){order.splice(i,1);delete rotations[idx];}
         renderOrder();
       }));
+      const slot=item.querySelector('.page-tile__thumb');
+      if(thumbObserver&&!thumbs[idx]){ slot.dataset.idx=String(idx); thumbObserver.observe(slot); }
       orderBox.appendChild(item);
     });
+  }
+  async function renderThumb(idx,slot){
+    if(thumbs[idx]){ slot.innerHTML='<img src="'+thumbs[idx]+'" alt="Page '+(idx+1)+'">'; return; }
+    if(!pdfDoc||slot.dataset.rendering) return;
+    slot.dataset.rendering='1';
+    try{
+      const pg=await pdfDoc.getPage(idx+1);
+      const vp=pg.getViewport({scale:0.45});
+      const cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+      await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+      thumbs[idx]=cv.toDataURL('image/jpeg',0.75);
+      if(slot.isConnected) slot.innerHTML='<img src="'+thumbs[idx]+'" alt="Page '+(idx+1)+'">';
+    }catch(e){ /* keep the placeholder icon when a page cannot be rendered */ }
+    finally{ delete slot.dataset.rendering; }
   }
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-layer-group"></i> Save organized PDF';
@@ -5169,7 +5205,7 @@ function route(){
         .catch(()=>{ app.innerHTML='<div class="container" style="padding:60px 20px">Image Studio could not be loaded. Please refresh the page.</div>'; });
     }
   }
-  else if(hash.startsWith('#/tool/')) renderTool(app,hash.split('/')[2]);
+  else if(hash.startsWith('#/tool/')){ ensureCoreLibs(); renderTool(app,hash.split('/')[2]); }
   else if(hash==='#/about') renderAbout(app);
   else if(INFO[hash.replace('#/','')]) renderInfo(app,hash.replace('#/',''));
   else renderHome(app);

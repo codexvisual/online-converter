@@ -2,7 +2,7 @@ const fs=require('fs');
 const path=require('path');
 const ROOT='C:/Users/Rahat/Desktop/Online Converter';
 const OUT=ROOT;
-const data=JSON.parse(fs.readFileSync('C:/Users/Rahat/AppData/Local/Temp/opencode/toolsConfig.json','utf8'));
+const data=JSON.parse(fs.readFileSync(path.join(__dirname,'seo','tools-config.json'),'utf8'));
 
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 

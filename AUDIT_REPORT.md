@@ -1,0 +1,252 @@
+# Audit Report — Online Converter
+
+Repository: `https://codexvisual.github.io/online-converter/`
+Last reviewed: 2026-11-29 · Latest local commit: Phase 6 (cleanup & performance)
+
+## Scope
+
+Six phases of hardening a static, client-side PDF/image toolkit: privacy, security,
+functional correctness, Unicode fonts, routing/SEO/accessibility, and cleanup/performance.
+All changes are vanilla JS with no framework or build step. Phases 1–5 were committed
+locally; Phase 6 is the current work. **Nothing was pushed before this report was written.**
+
+---
+
+## What was fixed (grouped by phase)
+
+### Phase 1 — Privacy and honest claims
+- Translate PDF now requires explicit consent; extracted text is sent to a third-party
+  translation service only after the user agrees. The PDF file itself is never uploaded.
+- Translation cache moved to `sessionStorage` (tab-session only); obsolete localStorage
+  entries are removed on startup.
+- Privacy claims and badges corrected to match actual behaviour; the online-service badge
+  appears on Translate only.
+- `pdf-to-pdfa` kept its URL id but the UI is now “Prepare PDF for archiving”; the tool does
+  not claim certified PDF/A output.
+- Edit PDF shows an explicit warning before destructive edits.
+- Footer placeholders and social `href="#"` links removed; demo authentication removed.
+
+### Phase 2 — Security
+- Redaction now uses ratio-based boxes so it works on scaled previews.
+- User-provided HTML is sanitized with DOMPurify before insertion.
+- Libraries self-hosted in `assets/vendor/` with pinned versions, CDN fallback and SRI.
+- CSP added to `index.html`, generated tool pages and info pages (allows `'unsafe-inline'`
+  only where existing inline scripts/styles require it).
+- Strict `waitForCore()` error handling and clear messages when a library fails to load.
+- Encrypted PDFs are detected and blocked with guidance to use Unlock PDF instead of
+  silently failing.
+
+### Phase 3 — Functional bugs
+- Clean-URL helpers (`currentHash`, `siteBase`, `hashFromPath`) and `syncNavActive` fixed.
+- `ocMeta()` rewritten with a safe attribute selector; all callers updated.
+- Escape closes the cached preview overlay via `hidePreview()`.
+- JPG/Scan → PDF contain/cover math corrected, canvas clipping for cover, EXIF orientation,
+  duplicate initer removed.
+- Rotate snaps to 90° and shows the snapped label; Organize writes rotation into saved PDFs.
+- Resize pages actually scales/centres content with `embedPage`/`drawPage`.
+- `parseRanges()` rejects invalid input; Extract/Remove pages dedupe and sort.
+- PDF→Word resets its cache on a new file or page-range change.
+- OCR uses original page size, JPEG ≥0.85, word bounding boxes for invisible text, keeps
+  non-ASCII characters, correct progress denominator.
+- Excel→PDF exports all sheets; Word/Excel→PDF warn the output is image-based.
+- Sign: `signatureReady` flag, pointer coordinate scaling, undo/redo preview updates.
+- Compare: word-level LCS diff with added/removed highlights.
+- Compress “Recommended” keeps text/vectors; “Extreme” explicitly flattens pages.
+- Canvas render area clamped to ~16 MP; dropzones keyboard-accessible and reject wrong file
+  types with a toast.
+
+### Phase 4 — Non-Latin text
+- Self-hosted `@pdf-lib/fontkit` 1.1.1 + `regenerator-runtime`, with CDN fallback and SRI.
+- Subsetted Noto Sans Bengali / Devanagari / Arabic in `assets/fonts/` (Latin retained for
+  mixed text).
+- `embedUnicodeFont()` detects Unicode ranges, registers fontkit, embeds with `subset:true`,
+  caches bytes, and falls back to Helvetica for plain Latin.
+- Applied to Edit PDF, Watermark, Header & Footer, Page numbers, Batch watermark and OCR’s
+  invisible text layer.
+- Translate → PDF now embeds real, selectable text with RTL alignment instead of rasterizing
+  through system fonts.
+
+### Phase 5 — Routing, SEO and accessibility
+- Footer links changed to real clean URLs; static `features/`, `faq/`, `pricing/` pages added;
+  missing `INFO` keys (`features`, `about`, `security`, `privacy-policy`, `cookies`) added.
+- `404.html` redirects unknown clean URLs into the SPA with base-path handling for both
+  GitHub Pages (`/online-converter/`) and a domain root.
+- `sitemap.xml` regenerated with all tool and info URLs; `robots.txt` points to it.
+- 1200×630 `og-image.png`; `og:image`, `twitter:image` and `twitter:card summary_large_image`
+  wired into SPA and generated pages.
+- `syncMeta()` updates canonical on every route, sets `og:title` equal to `document.title`,
+  and injects/removes `BreadcrumbList` + `FAQPage` JSON-LD per route. Unique how-to text on
+  tool pages (SPA and static).
+- `lang`/`dir` handling verified (`setLang('ar')` → `dir="rtl"`); menu `aria-label` removed;
+  Ctrl+K focuses a visible search or opens the apps menu / navigates home.
+- Empty `.ad-slot` removed from all pages.
+- Tool names/descriptions for all 66 tools and 67 static status messages localized through
+  `t()`/i18n.js for English and Bangla.
+
+### Phase 6 — Cleanup and performance (current)
+- Removed the four heavy `async` script tags from the home page. `PDFLib`, `pdfjsLib`,
+  `JSZip` and `saveAs` are now in `LIB_URLS`/`LIB_SRI` and load via `ensureLib()` — none are
+  requested on the home page.
+- `waitForCore()` now loads missing core libraries through `ensureLib()`; pdf.js worker path
+  is set after lazy load; tool pages preload core libraries when opened (never on home).
+- `sw.js` caches the full app shell plus self-hosted vendor JS, fonts and the OG image
+  (71 entries; cross-origin CDN precaching removed because it blocked activation); cache bumped to `oc-shell-v53`. Offline navigation falls back to `index.html`.
+- Organize PDF renders page thumbnails lazily with `IntersectionObserver` instead of all
+  pages upfront; thumbnails are cached and re-used after reorder.
+- `README.md` expanded with features, screenshots, privacy note (including the Translate
+  exception), local dev and deploy guide; `LICENSE` (MIT) added; three real screenshots in
+  `docs/screenshots/`.
+- `.github/workflows/ci.yml` runs Lighthouse CI on `/`, `/tools/merge/` and `/studio/`, plus
+  a lychee HTML link checker.
+- `build.js` now reads its SEO config from `seo/tools-config.json` inside the repo instead of
+  an absolute temp path, so `node build.js` works on any machine.
+
+---
+
+## What was skipped and why
+
+| Item | Phase | Reason |
+|---|---|---|
+| “AI” wording in Summarize | 3 | No AI wording existed in TOOLS/config/i18n; nothing to remove. |
+| PPT→PDF warning | 3 | Already implemented in Phase 2 (`info` status about layout loss). |
+| OCR Unicode font embedding | 3 | Deferred to Phase 4 by design; completed there. |
+| PPT→PDF fallback Unicode fonts | 4 | Out of Phase 4 scope; fallback still uses StandardFonts for slide text. |
+| Chinese/Japanese/Tamil/Telugu etc. embedded fonts | 4 | Only Bengali, Devanagari and Arabic were requested; other languages fall back to Helvetica. |
+| hreflang tags | 5 | Language is stored in `localStorage`, not a URL; per-language hreflang would be misleading. `lang`/`dir` handling was used instead. |
+| Option labels inside every tool initer | 5 | Dozens of independent initers; central `t()` wrapping was not safe. Tool names/descriptions and static statuses are localized; dynamic count fragments remain English templates. |
+| Web Worker for OCR / big renders | 6 | pdf.js and Tesseract already use their own workers; the other libraries are UMD bundles that cannot be moved into a worker without a bundler, which the project deliberately avoids. Risk exceeded benefit. |
+| ORT WASM files (≈44 MB) in precache | 6 | Would make the offline install impractically large. Upscaling may fetch WASM/model files on first use. |
+| Real AdSense publisher ID | All | User will add manually; no ad-slot is rendered until ads are intentionally implemented. |
+
+---
+
+## Remaining risks
+
+- **Translate PDF** depends on a third-party translation endpoint and its CORS behaviour.
+  Consent is enforced, but availability is outside our control.
+- **Offline** covers the app shell, UI and most libraries. First-run OCR language data and
+  ORT/WASM model files may still require a network connection.
+- **Complex script shaping**: Bengali conjuncts and Arabic ligatures are embedded with basic
+  shaping. Automated extraction showed one stray control character in a Bengali word;
+  visual correctness in a real PDF viewer still needs review.
+- **Image-based conversions** (Word/Excel→PDF, PPT→PDF) lose selectable text or layout;
+  the UI warns, but output quality depends on the source document.
+- **`Prepare PDF for archiving`** is not certified PDF/A — do not present it as such.
+- **Redaction** has an explicit overlay-only mode; permanent removal requires Flatten. Users
+  must choose the right mode for sensitive data.
+- **Encrypted PDFs** are detected and refused with guidance; there is no in-app password entry.
+- **Very large files** are constrained by device memory; no server-side processing exists.
+- **CDN fallback** works with SRI, but if both self-hosted and CDN copies fail, the affected
+  tool shows an error rather than silently producing wrong output.
+- **Lighthouse/link-check workflow** has not yet run on GitHub; it will only be validated after
+  the commits are pushed.
+
+---
+
+## Manual test checklist
+
+### Test fixtures to prepare
+
+- `sample.pdf` — 3 pages of selectable text (headings, table, image, footer).
+- `mixed.pdf` — 4 pages with **mixed page sizes** (A4 portrait, US Letter, A5 portrait,
+  A4 landscape) and rotations.
+- `encrypted.pdf` — PDF protected with a known user password.
+- `scanned.pdf` — image-only pages (no text layer), including one blank page.
+- `bangla.pdf` — PDF containing Bangla text (or use Page numbers/Watermark with a Bengali
+  string).
+- `sample.jpg`, `sample.png`, `sample.webp`, `sample.gif` — photos/graphics, one with EXIF.
+- `doc.docx`, `sheet.xlsx`, `deck.pptx`, `page.html` — Office/HTML fixtures.
+- A deliberately truncated/corrupt copy of `sample.pdf` for Repair.
+
+Use `sample.pdf` + `sample.jpg` for every tool below unless another fixture is specified.
+
+### PDF tools (1–44)
+
+| # | Tool | Expected result |
+|---|---|---|
+| 1 | `merge` | Merge PDF | Add two PDFs → Merge → merged.pdf opens and has all pages in order |
+| 2 | `split` | Split PDF | Add one PDF → Split (every 1 page) → ZIP has one PDF per page |
+| 3 | `compress` | Compress PDF | Add sample.pdf → Compress (Recommended and Extreme) → smaller or honestly kept original |
+| 4 | `batch` | Batch process | Add several PDFs → Compress/rotate/watermark → ZIP with all outputs |
+| 5 | `pdf-to-word` | PDF to Word | Add sample.pdf → DOCX opens in Word, text and page count preserved |
+| 6 | `pdf-to-excel` | PDF to Excel | Add sample.pdf → XLSX opens, text lands in cells |
+| 7 | `pdf-to-ppt` | PDF to PowerPoint | Add sample.pdf → PPTX opens, slide text present (layout not preserved) |
+| 8 | `pdf-to-jpg` | PDF to JPG | Add sample.pdf → ZIP has one JPG per page |
+| 9 | `pdf-to-pdfa` | Prepare PDF for archiving | Add sample.pdf → cleaned PDF; status must not claim certification |
+| 10 | `pdf-to-html` | PDF to HTML | Add sample.pdf → HTML opens with page text |
+| 11 | `word-to-pdf` | Word to PDF | Add DOCX → PDF opens; warning about image-based output shown |
+| 12 | `excel-to-pdf` | Excel to PDF | Add XLSX → PDF opens; all sheets exported; image-based warning shown |
+| 13 | `ppt-to-pdf` | PowerPoint to PDF | Add PPTX → PDF has slide text only; layout warning shown |
+| 14 | `jpg-to-pdf` | JPG to PDF | Add JPG/PNG/WebP → PDF page fits image, no crop or stretch |
+| 15 | `html-to-pdf` | HTML to PDF | Add HTML file → PDF opens with rendered text |
+| 16 | `scan-to-pdf` | Scan to PDF | Add scanned image(s) → PDF opens in chosen order |
+| 17 | `edit` | Edit PDF | Add sample.pdf → edit/add/delete text, save; original kept locally |
+| 18 | `rotate` | Rotate PDF | Add sample.pdf → choose 90° → output rotated; mixed.pdf too |
+| 19 | `page-numbers` | Page numbers | Add sample.pdf → numbers on chosen pages; try Bengali prefix |
+| 20 | `watermark` | Watermark | Add sample.pdf → text/image watermark; try Bangla text |
+| 21 | `crop` | Crop PDF | Add sample.pdf → drag crop box → cropped PDF |
+| 22 | `sign` | Sign PDF | Add sample.pdf → draw signature → undo/redo → place → save |
+| 23 | `unlock` | Unlock PDF | Add encrypted.pdf → enter password → unlocked PDF |
+| 24 | `protect` | Protect PDF | Add sample.pdf → set password/open password → reopen in a viewer |
+| 25 | `organize` | Organize PDF | Add mixed.pdf → thumbnails appear lazily on scroll → reorder/rotate/delete → save |
+| 26 | `repair` | Repair PDF | Add a damaged/truncated PDF copy → repair → recovered PDF |
+| 27 | `compare` | Compare PDF | Add sample.pdf and an edited copy → diff view highlights changed words |
+| 28 | `metadata` | PDF Metadata | Add sample.pdf → view/edit title/author/keywords → save |
+| 29 | `flatten` | Flatten PDF | Add a PDF with form fields/annotations → flatten → fields no longer editable |
+| 30 | `grayscale` | PDF to Grayscale | Add sample.jpg and sample.pdf → grayscale output |
+| 31 | `pdf-to-text` | PDF to Text | Add sample.pdf → extracted text matches visible text |
+| 32 | `pdf-to-csv` | PDF to CSV | Add sample.pdf → CSV rows contain extracted text |
+| 33 | `add-blank` | Add blank pages | Add sample.pdf → insert blank pages at chosen positions |
+| 34 | `remove-blank` | Remove blank pages | Add scanned.pdf with a blank page → blank removed, others kept |
+| 35 | `resize-pages` | Resize pages | Add mixed.pdf → resize to A4 → all pages A4, content scaled/centred |
+| 36 | `header-footer` | Header & footer | Add sample.pdf → header/footer on selected pages; try Arabic text |
+| 37 | `remove-pages` | Remove pages | Add sample.pdf → enter "2,4" → those pages removed |
+| 38 | `extract-pages` | Extract pages | Add mixed.pdf → enter "1,3" → new PDF has only those pages |
+| 39 | `summarize` | PDF Summarize | Add a text PDF → summary returned; scan PDF tells you to use OCR |
+| 40 | `translate` | Translate PDF | Add sample.pdf → consent → translated TXT/DOCX/PDF; verify nothing sent before consent |
+| 41 | `ocr` | OCR PDF | Add scanned.pdf → OCR text layer selectable; Bengali/Arabic where supported |
+| 42 | `pdf-to-markdown` | PDF to Markdown | Add sample.pdf → Markdown with headings and text |
+| 43 | `redact` | Redact PDF | Add sample.pdf → draw boxes → Flatten for permanent removal; verify text is gone |
+| 44 | `pdf-forms` | PDF Forms | Add a fillable PDF → fill fields → save flattened values |
+
+### Image tools (45–66)
+
+| # | Tool | Expected result |
+|---|---|---|
+| 45 | `image-compress` | Compress IMAGE | Add sample.jpg and sample.png → compressed outputs visibly similar |
+| 46 | `image-resize` | Resizer | Add sample.jpg → resize by % and by pixels → correct dimensions |
+| 47 | `image-crop` | Crop IMAGE | Add sample.jpg → drag crop box → cropped image |
+| 48 | `image-to-jpg` | Convert to JPG | Add sample.webp/gif/png → JPG output |
+| 49 | `jpg-to-image` | Convert from JPG | Add sample.jpg → PNG and animated GIF outputs |
+| 50 | `photo-editor` | Photo editor | Add sample.jpg → filter/text/frame/sticker → edited JPG |
+| 51 | `image-upscale` | Upscale Image | Add a small JPG → upscaled PNG (allow model download on first use) |
+| 52 | `remove-bg` | Remove background | Add a plain-background image → transparent PNG |
+| 53 | `image-watermark` | Watermark IMAGE | Add sample.jpg → text/image watermark with opacity |
+| 54 | `meme-generator` | Meme generator | Add sample.jpg → top/bottom captions → meme JPG |
+| 55 | `image-rotate` | Rotate IMAGE | Add several images → rotate 90/180/270 → correct orientation |
+| 56 | `html-to-image` | HTML to IMAGE | Add HTML snippet → JPG/PNG/SVG output |
+| 57 | `blur-face` | Blur face | Add a photo → blur a face or plate → region hidden |
+| 58 | `image-base64` | Image to Base64 | Add sample.jpg → Base64 data URL copied |
+| 59 | `base64-image` | Base64 to Image | Paste a Base64 data URL → downloadable image |
+| 60 | `image-color-picker` | Image Color Picker | Add sample.jpg → pick a colour → exact hex shown |
+| 61 | `image-metadata` | Metadata Viewer | Add a photo with EXIF → details shown → stripped copy downloaded |
+| 62 | `svg-optimizer` | SVG Optimizer | Add an SVG with comments → smaller SVG, same rendering |
+| 63 | `image-format-detector` | Format Detector | Rename a JPG to .png → detector reports real format |
+| 64 | `image-border` | Image Border | Add sample.jpg → border/padding/radius preview and export |
+| 65 | `image-favicon` | Favicon Generator | Add sample.jpg → favicon PNG sizes in ZIP |
+| 66 | `image-contact-sheet` | Contact Sheet | Add several images → labelled contact sheet |
+
+### Cross-cutting checks
+
+- [ ] Home page: no `pdf-lib`, `pdf.min`, `jszip` or `FileSaver` request in DevTools Network.
+- [ ] Open a PDF tool: core libraries load; a conversion completes.
+- [ ] Offline: after one online visit, reload with network disabled and complete a merge.
+- [ ] Organize with a 30-page PDF: only visible thumbnails render; scrolling renders more.
+- [ ] Language: switch to Bangla, verify tool names/statuses; switch to Arabic, verify `dir="rtl"`.
+- [ ] Ctrl+K on a tool page focuses search; on home it focuses the hero search.
+- [ ] Footer links open real clean-URL pages; an unknown URL redirects to the SPA.
+- [ ] Page source: `title` equals `og:title`; canonical matches the current route; JSON-LD
+      present on tool pages only.
+- [ ] Encrypted PDF is refused with the Unlock PDF hint in every tool that accepts PDFs.
+- [ ] No file content appears in the browser console or network log (except Translate text
+      after consent).

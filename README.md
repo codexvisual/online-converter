@@ -1,63 +1,75 @@
 # Online Converter
 
-A free, browser-based PDF toolkit inspired by iLovePDF.
+A free, browser-based PDF and image toolkit. Everything runs in your browser — no account, no upload, no watermark.
 
 Developed by [Filofa Technology](https://filofa.com).
 
 ## Features
 
-- 66 tools across 8 categories: Organize, Optimize, Convert to/from, Edit, Security, Intelligence and Image tools
-- Image tools: compress, resize, crop, convert, edit, upscale, background removal, watermark, meme, rotate, HTML-to-image, region blur, Base64, colour picker, metadata, SVG optimizer, format detection, borders, favicons and contact sheets
-- Merge, split, extract, compress, rotate, crop, organize and repair PDFs
-- Convert PDF to Word, Excel, PowerPoint, JPG, HTML, PDF/A, text, CSV, Markdown, OCR and translation
-- Convert Word, Excel, PowerPoint, images and HTML to PDF
-- Add page numbers, watermarks, signatures, headers/footers and metadata
-- Protect/unlock PDFs, redact, flatten, grayscale and fill forms
-- Everything runs locally in the browser — files are never uploaded
+- **66 tools** across 8 categories: Organize, Optimize, Convert to/from, Edit, Security, Intelligence and Image tools.
+- **PDF**: merge, split, extract, remove, rotate, crop, organize, compress, repair, flatten, grayscale, add page numbers, header/footer, blank pages, resize pages, watermark and metadata.
+- **Convert**: PDF → Word, Excel, PowerPoint, JPG, HTML, text, CSV, Markdown; Word, Excel, PowerPoint, JPG/PNG, scan and HTML → PDF. "Prepare PDF for archiving" cleans and flattens a PDF; it is **not** certified PDF/A.
+- **Secure & intelligent**: protect, unlock, redact, sign, compare, OCR, summarize, fill forms and translate.
+- **Image tools**: compress, resize, crop, convert, edit, upscale, background removal, watermark, meme, rotate, blur regions, Base64, colour picker, metadata viewer, SVG optimizer, format detector, borders, favicons and contact sheets.
+- **Image Studio**: a canvas-first multi-image editor with non-destructive operations, undo/redo, before/after zoom, panels, batch export and project save.
+- **UX**: dark mode, installable PWA, offline shell, smart search (`Ctrl/Cmd + K`), recently used tools, keyboard navigation, breadcrumbs, progress and toast feedback.
+- **Accessibility & SEO**: keyboard-operable cards and dropzones, clear status announcements, clean URLs, per-tool metadata, JSON-LD and translated UI (English, Bangla, Spanish, Hindi, Arabic).
+- **Unicode text**: Bengali, Devanagari and Arabic text embeds via self-hosted Noto Sans subsets and `@pdf-lib/fontkit`.
 
-## Image Studio
+## Screenshots
 
-A unified, canvas-first editor at `#/studio` (also linked in the header menu and home hero). Upload once, then switch between 52 image operations without re-uploading.
+![Home page — tool categories and search](docs/screenshots/home.png)
 
-- Non-destructive editing: the original pixels are never changed; every edit is an operation in a history list
-- Undo / redo, before-after comparison, zoom 10–800%, pan, grid and smart guides
-- Left tool rail + collapsible tool drawer; right context-sensitive properties panel with layer/history list
-- Responsive: docked panels on desktop, overlay drawers on tablet, bottom-sheet panels and category navigation on mobile
-- Multi-image gallery, apply-edits-to-all, batch export as ZIP, save project as JSON
-- Browser-side heuristic "AI" tools (background removal, upscale, enhance, privacy blur) — no cloud upload, no fake AI claims
+![A tool page — Merge PDF](docs/screenshots/tool-merge.png)
 
-## Advanced UX
+![Image Studio workspace](docs/screenshots/studio.png)
 
-- **Dark mode** toggle, saved to `localStorage`, applied before page paint; follows your OS preference until you choose manually
-- **Installable PWA** with manifest, icons and an offline service worker
-- **Toast notifications** for downloads and warnings
-- **Recently used tools** section on the home page
-- **Smart search** with relevance ranking, synonyms, typo tolerance, live highlighting and keyboard navigation
-- **Standardized modern cards** with equal heights, category accents and a responsive 4/3/2/2 grid
-- **Tool breadcrumbs**, animated progress feedback and keyboard-activated cards (Enter/Space)
-- **Keyboard shortcuts**: `Ctrl/Cmd + K` focuses search, `/` focuses search, `Esc` closes menus
-- **Back to top** button and large mobile touch targets
-- Self-hosted Font Awesome icons so the UI works offline too
+Screenshots were captured from the local dev build at 1360×900. Refresh them with a headless browser after UI changes.
 
-## Tech
+## Privacy
 
-- Static HTML, CSS and vanilla JavaScript — no build step, no server
-- pdf-lib, pdf.js, JSZip, FileSaver
-- docx, SheetJS, PptxGenJS, Mammoth, html2pdf.js, Tesseract.js (lazy-loaded with CDN fallback)
+Your files are processed locally in your browser. They are never uploaded to our servers, and we do not set advertising or tracking cookies. Only local preferences (theme, language) are stored in your browser.
 
-## Run locally
+**Translate PDF is the one exception.** It extracts text in your browser and, only after you explicitly agree, sends that text to a third-party translation service (Google Translate or MyMemory). Your PDF file itself is never uploaded, and nothing is sent before consent. Translations are cached in `sessionStorage` only for the current tab session.
 
-Open `index.html` directly, or serve the folder:
+OCR uses local worker scripts but may fetch language data on first use; ORT/WASM-based image upscaling may fetch model files. These requests fetch model/language data, not your documents.
+
+## Local development
+
+No build step or framework is required — plain HTML, CSS and JavaScript.
 
 ```bash
+# From the repository root
 python -m http.server 8080
+# or
+npx serve .
 ```
 
-Then visit `http://localhost:8080`.
+Open <http://localhost:8080>. Clean URLs such as `/tools/merge/` are generated by `build.js`; when using the plain Python server, start at `/` and navigate through the app (the SPA handles `#/tool/...`).
 
-## Deploy
+To regenerate the static SEO pages and sitemap after changing tool metadata:
 
-- **GitHub Pages**: push to `main` and serve from the repository root.
-- **cPanel**: upload the full folder contents to `public_html`. No configuration needed.
+```bash
+node build.js
+```
 
-The service worker is registered only over HTTPS, so localhost and GitHub Pages work automatically.
+Run a syntax check before committing:
+
+```bash
+node --check js/app.js && node --check js/i18n.js && node --check js/image-tools.js && node --check build.js && node --check sw.js
+```
+
+The service worker registers only over HTTPS or localhost. To test a fresh cache, clear site data or bump `CACHE` in `sw.js`.
+
+## Deployment
+
+- **GitHub Pages**: push to `main` and serve from the repository root. `404.html` redirects unknown clean URLs into the SPA.
+- **cPanel**: upload the full folder contents to `public_html`.
+
+## Libraries
+
+Self-hosted (with CDN + SRI fallback): pdf-lib, pdf.js, JSZip, FileSaver, docx, SheetJS, PptxGenJS, Mammoth, html2pdf.js, Tesseract.js, ONNX Runtime Web, heic2any, UTIF, psd.js, DOMPurify, `@pdf-lib/fontkit`, regenerator-runtime. Heavy libraries load lazily when a tool needs them.
+
+## License
+
+[MIT](LICENSE). Third-party libraries and fonts retain their own licenses in `assets/vendor/` and `assets/fonts/`.
