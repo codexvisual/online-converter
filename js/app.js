@@ -344,6 +344,28 @@ function ensureLocalScript(src){
   });
   return localScriptPromises[src];
 }
+const LIB_SRI={
+ "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js": "sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2",
+ "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.iife.js": "sha384-v5JwXHXYQQRi5zRcJWDssEQsr2vhTpf4uXXDq+4OV6/mtd8zOakGLqBxLpmumXKr",
+ "https://unpkg.com/docx@8.5.0/build/index.iife.js": "sha384-v5JwXHXYQQRi5zRcJWDssEQsr2vhTpf4uXXDq+4OV6/mtd8zOakGLqBxLpmumXKr",
+ "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js": "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw",
+ "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js": "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw",
+ "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js": "sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ",
+ "https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js": "sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ",
+ "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js": "sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz",
+ "https://unpkg.com/mammoth@1.6.0/mammoth.browser.min.js": "sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz",
+ "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js": "sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc",
+ "https://unpkg.com/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js": "sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc",
+ "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js": "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F",
+ "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js": "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F",
+ "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.0/dist/ort.all.min.js": "sha384-ZhoKUGnbDvUkS76iXApwmz5Eylb1sS8JBKxV5+O86ywkdOBBD50E593K5HrA5g3k",
+ "https://unpkg.com/onnxruntime-web@1.19.0/dist/ort.all.min.js": "sha384-ZhoKUGnbDvUkS76iXApwmz5Eylb1sS8JBKxV5+O86ywkdOBBD50E593K5HrA5g3k",
+ "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js": "sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL",
+ "https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js": "sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL",
+ "https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js": "sha384-RyBmXHdfZ/Uon+ud+/AqSyWpUWnKYt2tkRG/P4gWoRUGDU+qIAV3tGBPNlYTBZEF",
+ "https://unpkg.com/utif@3.1.0/UTIF.js": "sha384-RyBmXHdfZ/Uon+ud+/AqSyWpUWnKYt2tkRG/P4gWoRUGDU+qIAV3tGBPNlYTBZEF",
+ "https://unpkg.com/reamkit@1.36.1/dist/esm/index.js?module": "sha384-wzaXkSWnNIpO06zD4HZQ/WX2BMx808SlT8Lq3GVrnZMgf4gQ/j8mGntfudYUqHLs"
+};
 const libPromises={};
 function ensureLib(name,ms=20000){
   if(window[name]) return Promise.resolve();
@@ -358,6 +380,7 @@ function ensureLib(name,ms=20000){
       const timer=setTimeout(()=>{ if(done)return; done=true; sc.onload=null; sc.onerror=null; try{sc.remove();}catch(e){} tryNext(); },ms);
       const cleanup=()=>{ done=true; clearTimeout(timer); sc.onload=null; sc.onerror=null; };
       sc.src=urls[idx++]; sc.async=true;
+      if(LIB_SRI[sc.src]){ sc.integrity=LIB_SRI[sc.src]; sc.crossOrigin='anonymous'; }
       sc.onload=()=>{ if(done)return; cleanup(); if(window[name]) resolve(); else { try{sc.remove();}catch(e){} tryNext(); } };
       sc.onerror=()=>{ if(done)return; cleanup(); try{sc.remove();}catch(e){} tryNext(); };
       document.head.appendChild(sc);
@@ -1479,10 +1502,16 @@ INITERS.compress = function(panel){
 
 /* ---------- BATCH PROCESS ---------- */
 INITERS.batch = function(panel){
-  let files=[], btn=null;
-  const updateLabel=()=>{ if(btn) btn.innerHTML='<i class="fa-solid fa-layer-group"></i> Process '+files.length+' file(s)'; };
+  let files=[], btn=null, cancel=false;
+  const updateLabel=()=>{ if(btn) btn.innerHTML='<i class="fa-solid fa-layer-group"></i> Process '+files.length+' / 20 file(s)'; };
   const list=document.createElement('div'); list.className='file-list';
-  createDropzone(panel,{accept:'application/pdf,.pdf',multiple:true,onFiles:f=>{files=files.concat(f);rerender();updateLabel();}});
+  createDropzone(panel,{accept:'application/pdf,.pdf',multiple:true,onFiles:f=>{
+    const room=20-files.length;
+    if(room<=0){setStatus(panel,'Maximum 20 files per batch. Remove some first.','error');return;}
+    files=files.concat(f.slice(0,room));
+    if(f.length>room) setStatus(panel,'Only the first '+room+' file(s) were added (20 max).','info');
+    rerender();updateLabel();
+  }});
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
   rerender();
@@ -1495,9 +1524,12 @@ INITERS.batch = function(panel){
   const actions=document.createElement('div'); actions.className='actions';
   const btnEl=document.createElement('button'); btnEl.className='btn btn-primary'; btnEl.id='btRun'; btn=btnEl;
   updateLabel();
+  const cancelBtn=document.createElement('button'); cancelBtn.className='btn btn-ghost'; cancelBtn.type='button'; cancelBtn.innerHTML='<i class="fa-solid fa-xmark"></i> Cancel'; cancelBtn.disabled=true;
+  cancelBtn.addEventListener('click',()=>{cancel=true;setStatus(panel,'Cancelling after the current file…','info');});
   btn.addEventListener('click',async()=>{
     if(files.length<1){setStatus(panel,'Add at least one PDF.','error');return;}
     try{
+        cancel=false; cancelBtn.disabled=false;
       showProgress(panel,true); setProgress(panel,5);
       await waitForCore('PDFLib'); await waitForCore('JSZip');
       const {PDFDocument,StandardFonts,degrees,rgb}=PDFLib;
@@ -1508,6 +1540,8 @@ INITERS.batch = function(panel){
       const merged=outMode==='pdf'?await PDFDocument.create():null;
       const zip=new JSZip();
       for(const [i,f] of files.entries()){
+        if(cancel){ setStatus(panel,'Cancelled. No download generated.','info'); return; }
+        setStatus(panel,'Processing file '+(i+1)+' of '+files.length+'…','info');
         const bytes=new Uint8Array(await f.arrayBuffer());
         const doc=await PDFDocument.load(bytes,{ignoreEncryption:true});
         const pages=doc.getPages();
@@ -1537,10 +1571,13 @@ INITERS.batch = function(panel){
       }
       setProgress(panel,100);
       setStatus(panel,'Processed '+files.length+' file(s)!','success');
+        cancelBtn.disabled=true;
     }catch(e){setStatus(panel,e.message,'error');}
     finally{showProgress(panel,false);}
+      cancelBtn.disabled=true;
   });
   actions.appendChild(btn);
+  actions.appendChild(cancelBtn);
   panel.insertBefore(actions,panel.querySelector('.status'));
 };
 
@@ -2586,7 +2623,7 @@ INITERS['pdf-to-ppt'] = function(panel){
   opts.innerHTML='<div class="field"><label for="ptQ">Image quality</label><select id="ptQ"><option value="0.7">Lower (small file)</option><option value="0.85" selected>Balanced</option><option value="0.95">Higher</option></select></div>'
     +'<div class="field"><label for="ptScale">Render scale</label><select id="ptScale"><option value="1.2">1.2×</option><option value="1.6" selected>1.6×</option><option value="2">2×</option><option value="2.5">2.5×</option></select></div>'
     +'<div class="field"><label for="ptAspect">Slide aspect</label><select id="ptAspect"><option value="page" selected>Match PDF page</option><option value="16:9">16:9 widescreen</option><option value="4:3">4:3 classic</option></select></div>'
- +'<div class="field"><label for="ptMode">Slide content</label><select id="ptMode"><option value="image" selected>Page images (exact appearance)</option><option value="text">Editable text (approximate layout)</option></select></div>'
+ +'<div class="field"><label for="ptMode">Slide content</label><select id="ptMode"><option value="text" selected>Editable text (approximate layout)</option><option value="image">Page images (exact appearance)</option></select></div>'
     +'<div class="field"><label for="ptPages">Pages</label><input id="ptPages" placeholder="All (e.g. 1-3,5)" /></div>';
   panel.insertBefore(opts,panel.querySelector('.status'));
   const actions=document.createElement('div'); actions.className='actions';
@@ -3846,7 +3883,7 @@ INITERS.redact = function(panel){
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
   const ed=document.createElement('div'); ed.className='pdf-editor'; ed.hidden=true;
-  ed.innerHTML='<div class="pdf-editor__bar"><div class="pdf-editor__nav"><button type="button" data-a="p"><i class="fa-solid fa-chevron-left"></i></button><span id="rdPage">Page 1</span><button type="button" data-a="n"><i class="fa-solid fa-chevron-right"></i></button></div><div class="pdf-editor__tools"><button type="button" data-a="c"><i class="fa-solid fa-eraser"></i> Clear boxes</button></div></div><div class="pdf-editor__stage" id="rdStage"><canvas id="rdCanvas"></canvas><div class="pdf-editor__layer" id="rdLayer"></div></div><p class="pdf-editor__tip">Drag on the page to draw a black redaction box</p>';
+  ed.innerHTML='<div class="pdf-editor__bar"><div class="pdf-editor__nav"><button type="button" data-a="p"><i class="fa-solid fa-chevron-left"></i></button><span id="rdPage">Page 1</span><button type="button" data-a="n"><i class="fa-solid fa-chevron-right"></i></button></div><div class="pdf-editor__tools"><input id="rdFind" type="text" placeholder="Find text to redact..." style="padding:6px 8px;border:1px solid var(--border);border-radius:8px" /><button type="button" data-a="find"><i class="fa-solid fa-magnifying-glass"></i> Find</button><button type="button" data-a="c"><i class="fa-solid fa-eraser"></i> Clear boxes</button><label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="rdFlatten" checked /> Flatten (removes text)</label></div></div><div class="pdf-editor__stage" id="rdStage"><canvas id="rdCanvas"></canvas><div class="pdf-editor__layer" id="rdLayer"></div></div><p class="pdf-editor__tip">Drag on the page to draw a black redaction box</p>';
   panel.insertBefore(ed,panel.querySelector('.status'));
   const stage=ed.querySelector('#rdStage'), canvas=ed.querySelector('#rdCanvas'), layer=ed.querySelector('#rdLayer');
   function drawBoxes(){
@@ -3908,6 +3945,28 @@ INITERS.redact = function(panel){
     if(a==='p' && pageNum>1){pageNum--;renderPage();}
     else if(a==='n' && pageNum<total){pageNum++;renderPage();}
     else if(a==='c'){boxes=[];drawBoxes();}
+    else if(a==='find'){
+      const q=(ed.querySelector('#rdFind').value||'').trim().toLowerCase();
+      if(!q){setStatus(panel,'Type text to find first.','error');return;}
+      (async()=>{
+        try{
+          const page=await pdfDoc.getPage(pageNum);
+          const base=page.getViewport({scale:1});
+          const tc=await page.getTextContent();
+          let n=0;
+          tc.items.forEach(it=>{
+            if(!it.str||it.str.toLowerCase().indexOf(q)<0)return;
+            const x=it.transform[4],y=it.transform[5];
+            const w=it.width||(it.str.length*(it.height||10)*0.5),h=it.height||10;
+            const sc=vp.width/base.width;
+            boxes.push({page:pageNum,x:x*sc,y:(base.height-y-h)*sc,w:w*sc,h:h*sc});
+            n++;
+          });
+          drawBoxes();
+          setStatus(panel,n?n+' match(es) marked on page '+pageNum:'. No matches on this page.',n?'success':'info');
+        }catch(e){setStatus(panel,e.message,'error');}
+      })();
+    }
   }));
   rerender();
   const actions=document.createElement('div'); actions.className='actions';
@@ -3917,15 +3976,44 @@ INITERS.redact = function(panel){
     try{
       showProgress(panel,true);
       const {PDFDocument}=PDFLib;
-      const doc=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()));
-      const scale=vp.width/doc.getPage(0).getWidth();
-      for(const b of boxes){
-        const page=doc.getPage(Math.min(b.page-1,doc.getPageCount()-1));
-        const ph=page.getHeight();
-        page.drawRectangle({x:b.x/scale,y:ph-(b.y+b.h)/scale,width:b.w/scale,height:b.h/scale,color:PDFLib.rgb(0,0,0)});
+      const src=await pdfjsLib.getDocument({data:new Uint8Array(await files[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise;
+      const flatten=!!ed.querySelector('#rdFlatten').checked;
+      if(flatten){
+        const out=await PDFDocument.create();
+        const cv=document.createElement('canvas');
+        for(let pno=1;pno<=src.numPages;pno++){
+          const page=await src.getPage(pno);
+          const base=page.getViewport({scale:1});
+          const sc=1.5;
+          const v=page.getViewport({scale:sc});
+          cv.width=v.width; cv.height=v.height;
+          const ctx=cv.getContext('2d');
+          await page.render({canvasContext:ctx,viewport:v}).promise;
+          const firstW=(await PDFLib.PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()))).getPage(0).getWidth();
+          const factor=vp.width/firstW;
+          boxes.filter(b=>b.page===pno).forEach(b=>{
+            ctx.fillStyle='#000';
+            ctx.fillRect(b.x/factor*sc,b.y/factor*sc,b.w/factor*sc,b.h/factor*sc);
+          });
+          const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.92));
+          const img=await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+          const np=out.addPage([base.width,base.height]);
+          np.drawImage(img,{x:0,y:0,width:base.width,height:base.height});
+          setProgress(panel,pno/src.numPages*100);
+        }
+        offerDownload(panel,new Blob([await out.save()],{type:'application/pdf'}),'redacted.pdf');
+        setStatus(panel,'Redacted '+boxes.length+' area(s) — pages flattened, no selectable text remains.','success');
+      }else{
+        const doc=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()));
+        const scale=vp.width/doc.getPage(0).getWidth();
+        for(const b of boxes){
+          const page=doc.getPage(Math.min(b.page-1,doc.getPageCount()-1));
+          const ph=page.getHeight();
+          page.drawRectangle({x:b.x/scale,y:ph-(b.y+b.h)/scale,width:b.w/scale,height:b.h/scale,color:PDFLib.rgb(0,0,0)});
+        }
+        offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'redacted.pdf');
+        setStatus(panel,'Overlay-only mode — text is still selectable underneath. Use Flatten for real redaction.','info');
       }
-      offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'redacted.pdf');
-      setStatus(panel,'Redacted '+boxes.length+' area(s).','success');
     }catch(e){setStatus(panel,e.message,'error');}
     finally{showProgress(panel,false);}
   });
@@ -4378,6 +4466,22 @@ INITERS.metadata = function(panel){
     finally{showProgress(panel,false);}
   });
   actions.appendChild(btn);
+  const stripBtn=document.createElement('button'); stripBtn.className='btn btn-ghost'; stripBtn.innerHTML='<i class="fa-solid fa-eraser"></i> Strip all metadata';
+  stripBtn.addEventListener('click',async()=>{
+    if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
+    try{
+      showProgress(panel,true);
+      const {PDFDocument,PDFName}=PDFLib;
+      const clean=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()),{ignoreEncryption:true});
+      ['setTitle','setAuthor','setSubject','setCreator','setProducer'].forEach(m=>{try{clean[m]('');}catch(e){}});
+      try{clean.setKeywords([]);}catch(e){}
+      try{clean.catalog.remove(PDFName.of('Metadata'));}catch(e){}
+      offerDownload(panel,new Blob([await clean.save()],{type:'application/pdf'}),'metadata-stripped.pdf');
+      setStatus(panel,'Metadata stripped from a fresh copy of the original.','success');
+    }catch(e){setStatus(panel,e.message,'error');}
+    finally{showProgress(panel,false);}
+  });
+  actions.appendChild(stripBtn);
   panel.insertBefore(actions,panel.querySelector('.status'));
 };
 
@@ -4824,6 +4928,9 @@ function onReady(fn){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',fn);
   else fn();
 }
+window.addEventListener('pagehide',()=>{
+  document.querySelectorAll('a[href^="blob:"]').forEach(a=>{ try{ URL.revokeObjectURL(a.href); }catch(e){} });
+});
 window.addEventListener('hashchange',()=>{
   const h=location.hash||'#/';
   try{ history.replaceState({ocHash:h},'',cleanUrlFromHash(h)); }catch(e){}

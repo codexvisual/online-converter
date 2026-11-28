@@ -113,6 +113,10 @@ INITERS['image-color-picker']=function(panel){
       const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,6);
       result.insertAdjacentHTML('beforeend','<div class="palette">'+top.map(p=>{const rgb=p[0].split(',').map(Number);const h='#'+rgb.map(v=>Math.min(255,v).toString(16).padStart(2,'0')).join('');return '<button type="button" class="palette-chip" data-c="'+h+'" style="background:'+h+'"></button>';}).join('')+'</div><div class="file-hint">Top sampled colours — click to pick.</div>');
       result.querySelectorAll('.palette-chip').forEach(b=>b.addEventListener('click',()=>{const hex=result.querySelector('.pick-hex'),sw=result.querySelector('.pick-swatch');if(hex)hex.textContent=b.dataset.c;if(sw)sw.style.background=b.dataset.c;}));
+      const colors=top.map(p=>'#'+p[0].split(',').map(n=>Math.min(255,Number(n)).toString(16).padStart(2,'0')).join(''));
+      result.insertAdjacentHTML('beforeend','<div class="actions" style="margin-top:10px"><button type="button" class="btn btn-ghost" id="palCss"><i class="fa-solid fa-code"></i> Export CSS</button><button type="button" class="btn btn-ghost" id="palJson"><i class="fa-solid fa-braces"></i> Export JSON</button></div>');
+      result.querySelector('#palCss').addEventListener('click',()=>downloadBlob(new Blob([':root{\n'+colors.map((c,i)=>'  --palette-'+(i+1)+': '+c+';').join('\n')+'\n}\n'],{type:'text/css'}),'palette.css'));
+      result.querySelector('#palJson').addEventListener('click',()=>downloadBlob(new Blob([JSON.stringify({colors},null,2)],{type:'application/json'}),'palette.json'));
       return 'Colour palette sampled.';
     }});
 };
