@@ -4939,6 +4939,7 @@ INITERS['header-footer'] = function(panel){
   panel.insertBefore(actions,panel.querySelector('.status'));
 };
 
+window.__OC_SPA__=(function(){var p=location.pathname.replace(/\/+$/,'');var b=(document.baseURI||location.href).replace(location.origin,'').replace(/\/+$/,'');return p===b;})();
 /* ---------- router (clean URLs, no /#/) ---------- */
 function siteBase(){
   if(typeof window.__BASE_PATH__==='string') return window.__BASE_PATH__;
@@ -4987,6 +4988,27 @@ function syncNavActive(){
     else a.removeAttribute('aria-current');
   });
 }
+function ocMeta(sel,attr,val){
+  let el=document.querySelector(sel);
+  if(!el){ el=document.createElement('meta'); const h=document.head;
+    const key=attr==='property'?'property':'name'; el.setAttribute(key,sel.replace(/^meta\[/,'').replace(/\]$/,'')); h.appendChild(el); }
+  el.setAttribute(attr,val);
+}
+function syncMeta(hash,title){
+  if(!window.__OC_SPA__) return;
+  let desc='';
+  const m=(hash||'').match(/^#\/tool\/([^/?#]+)/);
+  if(m){ const tool=TOOLS.find(x=>x.id===m[1]); if(tool) desc=tool.name+': '+tool.desc+' 100% free, private and client-side. No upload required.'; }
+  else if(hash==='#/tools') desc='Browse all 66 free PDF and image tools. Everything runs in your browser — no uploads, no sign-up, no watermarks.';
+  else if(hash==='#/studio'||(hash||'').startsWith('#/studio/')) desc='Edit, crop, resize, retouch and export images in your browser with Image Studio — a free, non-destructive photo editor.';
+  if(!desc) return;
+  ocMeta('meta[name="description"]','content',desc);
+  ocMeta('meta[property="og:title"]','content',title);
+  ocMeta('meta[property="og:description"]','content',desc);
+  ocMeta('meta[property="og:url"]','content',location.href.split('#')[0]);
+  ocMeta('meta[name="twitter:title"]','content',title);
+  ocMeta('meta[name="twitter:description"]','content',desc);
+}
 function syncTitle(hash){
   const base='Online Converter — Free PDF Toolkit';
   const m=(hash||'').match(/^#\/tool\/([^/?#]+)/);
@@ -4996,7 +5018,9 @@ function syncTitle(hash){
   else if(hash==='#/tools') name=t('all_tools');
   else if(hash==='#/studio'||(hash||'').startsWith('#/studio/')) name='Image Studio — Free Online Photo Editor';
   else if(INFO[key]) name=INFO[key].title;
-  document.title=name?name+suffix+' | Online Converter':base;
+  const full=name?name+suffix+' | Online Converter':base;
+  document.title=full;
+  syncMeta(hash,full);
 }
 function route(){
   const hash=currentHash();
