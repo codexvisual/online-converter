@@ -467,12 +467,12 @@ window.TOOLS_CONFIG = [
   {
     "id": "pdf-to-pdfa",
     "slug": "pdf-to-pdfa",
-    "title": "PDF to PDF/A",
-    "name": "PDF to PDF/A",
+    "title":"Prepare PDF for archiving",
+    "name":"Prepare PDF for archiving",
     "desc": "Convert PDF to PDF/A for long-term archiving.",
     "icon": "fa-file-shield",
     "category": "Convert from PDF",
-    "metaDescription": "PDF to PDF/A: Convert PDF to PDF/A for long-term archiving. 100% free, private and client-side. No upload required.",
+    "metaDescription":"Prepare a PDF for archiving by cleaning and flattening pages. Free, private and client-side. Not a certified PDF/A file.",
     "keywords": [
       "pdf to pdf/a",
       "pdf to pdfa",
@@ -482,45 +482,16 @@ window.TOOLS_CONFIG = [
       "private",
       "no upload"
     ],
-    "longDesc": "PDF to PDF/A is a free, browser-based tool that lets you convert pdf to pdf/a for long-term archiving — without uploading your files anywhere. All processing happens locally in your browser using modern web technologies, so your documents and images stay completely private.",
-    "howToSteps": [
-      "Upload your PDF.",
-      "Select output format and quality.",
-      "Click Convert and download."
-    ],
+    "longDesc":"Prepare PDF for archiving is a free browser-based tool that cleans up a PDF for long-term storage. You can preserve vector text or flatten pages to images. This tool does not produce a certified PDF/A file; it only prepares a document for archiving. All processing happens locally in your browser.",
+    "howToSteps": ["Upload your PDF.","Choose whether to preserve vector text or flatten pages to images.","Click Prepare for archiving and download the result."],
     "features": [
       "Convert PDF to Word, Excel, PowerPoint, JPG, PNG, text, CSV, Markdown and more.",
       "Client-side conversion — your files stay private.",
       "No upload to any server.",
       "Batch support for multiple files."
     ],
-    "tips": [
-      "For text-heavy PDFs, use text extraction for best results.",
-      "Scanned PDFs need OCR first.",
-      "Lower image quality for smaller output files."
-    ],
-    "faqs": [
-      {
-        "q": "Which formats are supported?",
-        "a": "Word, Excel, PowerPoint, JPG, PNG, text, CSV, Markdown and more."
-      },
-      {
-        "q": "Is conversion accurate?",
-        "a": "We use best-in-class client-side libraries for accurate conversion."
-      },
-      {
-        "q": "Are my PDFs private?",
-        "a": "Yes, conversion happens locally in your browser."
-      },
-      {
-        "q": "Is there a file size limit?",
-        "a": "No hard limit, depends on device memory."
-      },
-      {
-        "q": "Does it work offline?",
-        "a": "Yes, after libraries are cached."
-      }
-    ]
+    "tips": ["Flattening removes transparency, JavaScript and form fields from the pages.","A certified PDF/A file requires a dedicated validator — this tool does not create one.","Keep an untouched copy of the original document."],
+    "faqs": [{"q":"Does this create a PDF/A file?","a":"No. It prepares a PDF for archiving but does not produce a certified PDF/A file."},{"q":"What does flattening do?","a":"It renders each page to an image, removing transparency, JavaScript and form fields."},{"q":"Are my PDFs private?","a":"Yes. Conversion happens locally in your browser."},{"q":"Is there a file size limit?","a":"No hard limit, depends on device memory."},{"q":"Does it work offline?","a":"Yes, after libraries are cached."}]
   },
   {
     "id": "pdf-to-html",
@@ -2270,7 +2241,7 @@ window.TOOLS_CONFIG = [
     "desc": "Translate PDF text into another language.",
     "icon": "fa-language",
     "category": "PDF Intelligence",
-    "metaDescription": "Translate PDF text into 30+ languages with live preview. Download as Word, PDF, TXT or HTML. Your PDF file is never uploaded.",
+    "metaDescription":"Translate PDF text into 30+ languages with live preview. Download as Word, PDF, TXT or HTML. Extracted text is sent online only after you agree.",
     "keywords": [
       "translate pdf",
       "translate",
@@ -2280,16 +2251,16 @@ window.TOOLS_CONFIG = [
       "private",
       "no upload"
     ],
-    "longDesc": "Translate PDF is a free browser-based translator with live preview. Upload a PDF, choose a language, and watch the translation appear instantly in over 30 languages including Bengali, Hindi, Spanish, Arabic and Chinese. Download the result as an editable Word document, PDF, plain text or HTML. Only the extracted text is sent to the translation service — your original PDF file is never uploaded. Translated segments are cached in your browser so repeated text is instant.",
-    "howToSteps": ["Upload a PDF with selectable text (use OCR first for scans).","Text is extracted and translated live — choose the source and target languages from 30+ options.","Review the live translation preview and use Swap if needed.","Choose Word, PDF, TXT or HTML, then click Download translation."],
+    "longDesc":"Translate PDF is a free browser-based translator. Upload a PDF, choose languages, then click Translate text. After you agree, the extracted text is sent to a third-party translation service and a live preview appears. Your original PDF file is never uploaded. Download as Word, PDF, plain text or HTML. Translations are cached only for this browser session.",
+    "howToSteps": ["Upload a PDF with selectable text (use OCR first for scans).","Choose the source and target languages from 30+ options.","Click “Translate text” and agree to send the extracted text online.","Review the preview, then choose Word, PDF, TXT or HTML and download."],
     "features": [
       "Extract text, OCR, summarize, translate and redact.",
       "Runs in your browser.",
       "Privacy-first.",
       "Multiple languages supported."
     ],
-    "tips": ["Only the extracted text is sent for translation — your PDF file is never uploaded.","Use Auto detect when you are unsure of the source language.","Long PDFs are translated paragraph by paragraph, and translated segments are cached in your browser."],
-    "faqs": [{"q":"Is my PDF uploaded for translation?","a":"No. Only the extracted text is sent to the translation service. Your original PDF file never leaves your device."},{"q":"How many languages are supported?","a":"Over 30 languages, including Bengali, Hindi, Spanish, Arabic, Chinese, Japanese, Korean and Portuguese."},{"q":"Does translation work on scanned PDFs?","a":"Run the OCR PDF tool first to make the text selectable, then translate it here."},{"q":"Which formats can I download?","a":"Editable Word (.docx), PDF, plain text (.txt) and HTML."},{"q":"Is the translator free?","a":"Yes. All 66 Online Converter tools are free, with no sign-up and no watermarks."}]
+    "tips": ["Extracted text is sent to an online translation service only after you agree. Your PDF file is never uploaded.","Use Auto detect when you are unsure of the source language.","Translated segments are cached in memory for this session only."],
+    "faqs": [{"q":"Is my PDF uploaded for translation?","a":"No. Your PDF file is never uploaded. After you agree, only the extracted text is sent to a third-party translation service."},{"q":"When is text sent online?","a":"Nothing is sent until you click “Translate text” and choose Agree. Consent lasts for this browser session only."},{"q":"Does translation work on scanned PDFs?","a":"Run the OCR PDF tool first to make the text selectable, then translate it here."},{"q":"Which formats can I download?","a":"Editable Word (.docx), PDF, plain text (.txt) and HTML."},{"q":"Is the translator free?","a":"Yes. All 66 Online Converter tools are free, with no sign-up and no watermarks."}]
   },
   {
     "id": "ocr",

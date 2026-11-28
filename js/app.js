@@ -8,6 +8,8 @@ if(typeof window.t!=='function'){
 if(window.pdfjsLib && pdfjsLib.GlobalWorkerOptions){
   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 }
+/* Remove obsolete localStorage translation cache (consent-based, session-only now). */
+try{Object.keys(localStorage).filter(k=>k.indexOf('oc-tr3|')===0).forEach(k=>localStorage.removeItem(k));}catch(e){}
 
 
 const CATEGORIES = ['Organize PDF','Optimize PDF','Convert to PDF','Convert from PDF','Edit PDF','PDF Security','PDF Intelligence','Image Tools'];
@@ -27,7 +29,7 @@ const TOOLS = [
   {id:'pdf-to-excel',name:'PDF to Excel',desc:'Convert PDFs to XLSX spreadsheets.',icon:'fa-file-excel',cat:'Convert from PDF',impl:true},
   {id:'pdf-to-ppt',name:'PDF to PowerPoint',desc:'Convert PDFs to PPTX slides.',icon:'fa-file-powerpoint',cat:'Convert from PDF',impl:true},
   {id:'pdf-to-jpg',name:'PDF to JPG',desc:'Convert each PDF page to a JPG image.',icon:'fa-image',cat:'Convert from PDF',impl:true},
-  {id:'pdf-to-pdfa',name:'PDF to PDF/A',desc:'Convert PDF to PDF/A for long-term archiving.',icon:'fa-file-shield',cat:'Convert from PDF',impl:true},
+  {id:'pdf-to-pdfa',name:'Prepare PDF for archiving',desc:'Prepare a PDF for archiving by cleaning and flattening pages. Not a certified PDF/A file.',icon:'fa-file-shield',cat:'Convert from PDF',impl:true},
   {id:'pdf-to-html',name:'PDF to HTML',desc:'Convert PDFs to web pages.',icon:'fa-code',cat:'Convert from PDF',impl:true},
   {id:'word-to-pdf',name:'Word to PDF',desc:'Convert DOCX documents to PDF.',icon:'fa-file-word',cat:'Convert to PDF',impl:true},
   {id:'excel-to-pdf',name:'Excel to PDF',desc:'Convert XLSX spreadsheets to PDF.',icon:'fa-file-excel',cat:'Convert to PDF',impl:true},
@@ -1227,6 +1229,9 @@ function makeCard(t){
   if(t.comingSoon===true || !INITERS[t.id]){
     const badge=document.createElement('span'); badge.className='card-badge'; badge.textContent='Coming Soon'; card.appendChild(badge);
   }
+  if(t.id==='translate'){
+    const badge=document.createElement('span'); badge.className='card-badge online-badge'; badge.textContent='Online service'; card.appendChild(badge);
+  }
   paintIcon(card.querySelector('.icon'),t.id,t.cat);
   const open=e=>{
     if(e) e.preventDefault();
@@ -1262,7 +1267,7 @@ function renderAbout(root){
   sec.className='about container';
   sec.innerHTML=`
     <h1>${t('about_title')}</h1>
-    <p>Online Converter is a free, browser-based PDF toolkit inspired by iLovePDF. All processing happens locally in your browser — your files are never uploaded to a server. The optional Translate tool asks for consent before sending extracted text to a free translation service.</p>
+    <p>Online Converter is a free, browser-based PDF toolkit inspired by iLovePDF. Files are processed locally in your browser. Translate PDF is the exception: it sends extracted text to a third-party translation service only after you agree.</p>
     <p>Implemented with pdf-lib, pdf.js and Web Crypto. Some advanced conversions are still in progress.</p>`;
   root.appendChild(sec);
 }
@@ -1276,7 +1281,7 @@ function renderTool(root,id){
   wrap.className='tool-page container';
   const header=document.createElement('div');
   header.className='tool-header';
-  header.innerHTML=`<div class="icon"><i class="fa-solid ${tool.icon}"></i></div><div class="tool-header__text"><nav class="tool-crumb" aria-label="Breadcrumb"><a href="#/" data-i18n="footer_home">${t('footer_home')}</a><i class="fa-solid fa-chevron-right"></i><a href="#/tools" data-i18n="all_tools">${t('all_tools')}</a><i class="fa-solid fa-chevron-right"></i><span data-i18n="${CAT_I18N[tool.cat]||'filter_all'}">${catLabel(tool.cat)}</span></nav><h1>${escapeHtml(tool.name)}</h1><p>${escapeHtml(tool.desc)}</p></div>`;
+  header.innerHTML=`<div class="icon"><i class="fa-solid ${tool.icon}"></i></div><div class="tool-header__text"><nav class="tool-crumb" aria-label="Breadcrumb"><a href="#/" data-i18n="footer_home">${t('footer_home')}</a><i class="fa-solid fa-chevron-right"></i><a href="#/tools" data-i18n="all_tools">${t('all_tools')}</a><i class="fa-solid fa-chevron-right"></i><span data-i18n="${CAT_I18N[tool.cat]||'filter_all'}">${catLabel(tool.cat)}</span></nav><h1>${escapeHtml(tool.name)}${tool.id==='translate'?' <span class="online-badge">Online service</span>':''}</h1><p>${escapeHtml(tool.desc)}</p></div>`;
   paintIcon(header.querySelector('.icon'),tool.id,tool.cat);
   wrap.appendChild(header);
   const panel=document.createElement('div');
@@ -2801,7 +2806,7 @@ INITERS['pdf-to-ppt'] = function(panel){
   panel.insertBefore(actions,panel.querySelector('.status'));
 };
 
-/* ---------- PDF TO PDF/A ---------- */
+/* ---------- PREPARE PDF FOR ARCHIVING ---------- */
 INITERS['pdf-to-pdfa'] = function(panel){
   let files=[];
   const list=document.createElement('div'); list.className='file-list';
@@ -2809,29 +2814,25 @@ INITERS['pdf-to-pdfa'] = function(panel){
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
   rerender();
+  const note=document.createElement('div'); note.className='tool-note tool-note--warn';
+  note.innerHTML='<i class="fa-solid fa-circle-info"></i> This tool prepares a PDF for archiving. It does <strong>not</strong> produce a certified PDF/A file.';
+  panel.insertBefore(note,panel.querySelector('.status'));
   const opts=document.createElement('div'); opts.className='options';
-  opts.innerHTML='<div class="field"><label for="paLevel">Conformance target</label><select id="paLevel"><option value="1">PDF/A-1b</option><option value="2" selected>PDF/A-2b</option><option value="3">PDF/A-3b</option></select></div>'
-    +'<div class="field"><label for="paMode">Method</label><select id="paMode"><option value="preserve">Preserve vector text (recommended)</option><option value="raster">Flatten to images (maximum compatibility)</option></select></div>'
+  opts.innerHTML='<div class="field"><label for="paMode">Method</label><select id="paMode"><option value="preserve">Preserve vector text (recommended)</option><option value="raster">Flatten to images (maximum compatibility)</option></select></div>'
     +'<div class="field"><label for="paScale">Render scale (flatten mode)</label><select id="paScale"><option value="1.5" selected>1.5×</option><option value="2">2×</option></select></div>';
   panel.insertBefore(opts,panel.querySelector('.status'));
   const checks=document.createElement('div'); checks.className='compare-summary'; checks.hidden=true;
   panel.insertBefore(checks,panel.querySelector('.status'));
-
   const actions=document.createElement('div'); actions.className='actions';
-  const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-shield"></i> Convert to PDF/A';
+  const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-shield"></i> Prepare for archiving';
   btn.addEventListener('click', async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
     try{
       showProgress(panel,true); setProgress(panel,10);
       const {PDFDocument}=PDFLib;
       const orig=new Uint8Array(await files[0].arrayBuffer());
-      const raw=new TextDecoder('latin1').decode(orig);
-      const level=panel.querySelector('#paLevel').value;
       const mode=panel.querySelector('#paMode').value;
       const found=[];
-      if(/\/JavaScript/i.test(raw)) found.push('JavaScript removed/disabled');
-      if(/\/Encrypt/.test(raw)) found.push('Encryption detected');
-      if(/\/XFA/i.test(raw)) found.push('XFA form detected');
       let doc;
       if(mode==='raster'){
         const pdf=await pdfjsLib.getDocument({data:orig,useWorkerFetch:false,isEvalSupported:false}).promise;
@@ -2849,23 +2850,21 @@ INITERS['pdf-to-pdfa'] = function(panel){
           p.drawImage(img,{x:0,y:0,width:vp.width,height:vp.height});
           setProgress(panel,30+50*n/pdf.numPages);
         }
-        found.push('Pages flattened — no transparency, JS or form fields');
+        found.push('Pages flattened to images');
       }else{
         doc=await PDFDocument.load(orig,{ignoreEncryption:true});
         setProgress(panel,70);
       }
       doc.setTitle(doc.getTitle()||'Document');
-      doc.setProducer('Online Converter — PDF/A-'+level+'b ready');
       doc.setCreator('Online Converter');
-      doc.setSubject('pdfaid:part='+level+';pdfaid:conformance=B');
+      doc.setProducer('Online Converter');
       doc.setModificationDate(new Date());
       const out=await doc.save({useObjectStreams:true});
-      offerDownload(panel,new Blob([out],{type:'application/pdf'}),'pdfa-' + level + 'b.pdf');
+      offerDownload(panel,new Blob([out],{type:'application/pdf'}),'archive-ready.pdf');
       checks.hidden=false;
-      checks.innerHTML='<strong>Conformance check</strong><br>'+found.map(x=>'• '+x).join('<br>')
-        +'<br>• No embedded file attachments<br>• Metadata set: PDF/A-'+level+'b<br><small>Full PDF/A certification requires a dedicated validator.</small>';
+      checks.innerHTML='<strong>What was done</strong><br>'+(found.length?found.map(x=>'• '+x).join('<br>')+'<br>':'')+'• Metadata refreshed<br><small>This is not a certified PDF/A file.</small>';
       setProgress(panel,100);
-      setStatus(panel,'PDF/A-'+level+'b ready (not formally certified).','success');
+      setStatus(panel,'Prepared for archiving. Not a certified PDF/A file.','success');
     }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
@@ -3095,6 +3094,9 @@ INITERS.edit = function(panel){
   const list=document.createElement('div'); list.className='file-list';
   createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];loadDoc(files[0]);rerender();}});
   panel.insertBefore(list,panel.querySelector('.status'));
+  const editWarn=document.createElement('div'); editWarn.className='tool-note tool-note--warn';
+  editWarn.innerHTML='<i class="fa-solid fa-triangle-exclamation"></i> Edited text may remain in the file\'s hidden text layer. Use <a href="#/tool/redact">Redact</a> for sensitive content.';
+  panel.insertBefore(editWarn,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
 
   const editor=document.createElement('div');
@@ -3696,43 +3698,14 @@ INITERS.compare = function(panel){
   panel.insertBefore(actions,panel.querySelector('.status'));
 };
 
-/* ---------- AUTH (demo) ---------- */
-function renderAuth(root,mode){
-  root.innerHTML='';
-  const sec=document.createElement('section');
-  sec.className='tool-page container';
-  sec.style.maxWidth='480px';
-  sec.innerHTML=`
-    <div class="tool-header">
-      <div class="icon"><i class="fa-solid ${mode==='login'?'fa-right-to-bracket':'fa-user-plus'}"></i></div>
-      <div><h1>${mode==='login'?'Login':'Sign up'}</h1><p>${mode==='login'?'Welcome back to Online Converter.':'Create your free Online Converter account.'}</p></div>
-    </div>
-    <div class="panel">
-      <div class="options" style="grid-template-columns:1fr">
-        <div class="field"><label for="authEmail">Email</label><input id="authEmail" type="email" placeholder="you@example.com" /></div>
-        <div class="field"><label for="authPass">Password</label><input id="authPass" type="password" placeholder="••••••••" /></div>
-      </div>
-      <div class="actions"><button class="btn btn-primary" id="authBtn">${mode==='login'?'Login':'Create account'}</button></div>
-      <div class="status"></div>
-    </div>`;
-  root.appendChild(sec);
-  const panel=sec.querySelector('.panel');
-  sec.querySelector('#authBtn').addEventListener('click',()=>{
-    const email=sec.querySelector('#authEmail').value.trim();
-    const pass=sec.querySelector('#authPass').value;
-    if(!email||!pass){setStatus(panel,'Please fill in email and password.','error');return;}
-    setStatus(panel,'Demo only: authentication backend is not connected. All PDF tools work without an account.','success');
-  });
-}
-
 /* ---------- INFO PAGES ---------- */
 const INFO = {
-  privacy:{title:'Privacy policy',icon:'fa-shield-halved',body:'Online Converter processes every file locally in your browser. Files are never uploaded to our servers, stored, or shared. The only exception is the optional Translate PDF tool, which asks for your consent before sending extracted text to the free MyMemory translation service — your PDF file itself is never uploaded.'},
+  privacy:{title:'Privacy policy',icon:'fa-shield-halved',body:'Files are processed locally in your browser and are not uploaded to our servers. Translate PDF is the one exception: after you agree, the extracted text is sent to a third-party translation service (Google Translate or MyMemory). Your PDF file itself is never uploaded. Nothing is sent before consent.'},
   terms:{title:'Terms & conditions',icon:'fa-file-contract',body:'Online Converter is provided free of charge for personal and commercial use. The service is offered “as is” without warranty. You are responsible for the files you process and for keeping backups.'},
   contact:{title:'Contact us',icon:'fa-envelope',body:'Questions, feedback or business enquiries? Email us at <a href="mailto:support@filofa.com">support@filofa.com</a> or visit filofa.com. We usually reply within one business day.'},
-  faq:{title:'Frequently asked questions',icon:'fa-circle-question',body:'Are my files uploaded? No — all processing happens in your browser. Is it free? Yes, all tools are free. Do I need an account? No. Which formats are supported? PDF, DOCX, XLSX, PPTX, JPG, PNG and HTML.'},
-  features:{title:'Features',icon:'fa-star',body:'Merge, split, compress, convert, edit, sign, protect and organize PDFs. Convert between PDF and Word, Excel, PowerPoint, JPG, HTML and PDF/A. Everything runs locally in your browser.'},
-  pricing:{title:'Pricing',icon:'fa-tag',body:'Online Converter is 100% free. There are no subscriptions, hidden fees or file limits. Advanced server-side workflows are available through Filofa Technology on request.'}
+  faq:{title:'Frequently asked questions',icon:'fa-circle-question',body:'Are my files uploaded? No — files are processed locally in your browser. Translate PDF sends extracted text to an online service only after you agree. Is it free? Yes, all tools are free. Do I need an account? No. Which formats are supported? PDF, DOCX, XLSX, PPTX, JPG, PNG and HTML.'},
+  features:{title:'Features',icon:'fa-star',body:'Merge, split, compress, convert, edit, sign, protect and organize PDFs. Convert between PDF and Word, Excel, PowerPoint, JPG and HTML. Files are processed locally in your browser; Translate PDF uses an online service after consent.'},
+  pricing:{title:'100% free',icon:'fa-tag',body:'Online Converter is 100% free. There are no subscriptions, hidden fees or file limits. Advanced server-side workflows are available through Filofa Technology on request.'}
 };
 function renderInfo(root,key){
   const info=INFO[key]||INFO.about;
@@ -4283,6 +4256,7 @@ INITERS.translate = function(panel){
   ];
   const optList=(skipAuto)=>LANGS.filter(l=>!skipAuto||l[0]!=='auto').map(l=>`<option value="${l[0]}">${l[1]}</option>`).join('');
   let files=[],raw='',job=0,changeTimer=null;
+  const translationCache=new Map();
 
   const list=document.createElement('div'); list.className='file-list';
   createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();extract();}});
@@ -4303,6 +4277,9 @@ INITERS.translate = function(panel){
     <div class="field"><label>&nbsp;</label><button type="button" class="btn btn-ghost" id="trSwap"><i class="fa-solid fa-arrows-left-right"></i> Swap</button></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
   opts.querySelector('#trTo').value='bn';
+  const note=document.createElement('div'); note.className='tool-note tool-note--online';
+  note.innerHTML='<i class="fa-solid fa-cloud"></i> Online service: the extracted text is sent to a third-party translation service only after you agree. Your PDF file is never uploaded.';
+  panel.insertBefore(note,panel.querySelector('.status'));
 
   const prev=document.createElement('div'); prev.className='translate-preview'; prev.hidden=true;
   prev.innerHTML='<div class="field"><label>Extracted text</label><textarea id="trText" rows="5" readonly></textarea></div>'
@@ -4334,8 +4311,7 @@ INITERS.translate = function(panel){
       prev.hidden=!raw;
       prev.querySelector('#trText').value=raw;
       if(!raw){ setStatus(panel,'No readable text found. Use OCR PDF first for scanned files.','error'); return; }
-      setStatus(panel,'Text extracted from '+pdf.numPages+' page(s) — translating live…','info');
-      translateLive();
+      setStatus(panel,'Text extracted from '+pdf.numPages+' page(s). Click “Translate text” to send it online.','info');
     }catch(e){ friendlyError(panel,e); }
   }
 
@@ -4357,8 +4333,8 @@ INITERS.translate = function(panel){
   }
 
   async function translateText(text,from,to,provider){
-    const key='oc-tr3|'+(provider||'auto')+'|'+from+'|'+to+'|'+text;
-    try{ const c=localStorage.getItem(key); if(c)return c; }catch(e){}
+    const key=(provider||'auto')+'|'+from+'|'+to+'|'+text;
+    if(translationCache.has(key)) return translationCache.get(key);
     let result=null;
     try{
       if(provider==='mymemory') throw new Error('skipped');
@@ -4382,8 +4358,29 @@ INITERS.translate = function(panel){
       }catch(e){}
     }
     result=result||text;
-    if(result!==text){ try{ localStorage.setItem(key,result); }catch(e){} }
+    if(result!==text) translationCache.set(key,result);
     return result;
+  }
+
+  function hasConsent(){ try{ return sessionStorage.getItem('ocTranslateConsent')==='yes'; }catch(e){ return false; } }
+  function requestConsent(done){
+    if(hasConsent()){ done(); return; }
+    const wrap=document.createElement('div'); wrap.className='oc-consent-modal';
+    wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true');
+    wrap.innerHTML='<div class="oc-consent-backdrop"></div><div class="oc-consent-dialog">'
+      +'<div class="oc-consent-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div><h2>Send text online?</h2>'
+      +'<p>Translate PDF uses an online translation service. The text extracted from your PDF will be sent to that service. Your PDF file itself is never uploaded. Nothing is sent until you agree.</p>'
+      +'<div class="actions"><button class="btn btn-primary" type="button" data-act="agree">Agree and translate</button><button class="btn btn-ghost" type="button" data-act="cancel">Cancel</button></div></div>';
+    document.body.appendChild(wrap);
+    const close=()=>{ wrap.remove(); };
+    wrap.querySelector('[data-act="agree"]').addEventListener('click',()=>{ try{sessionStorage.setItem('ocTranslateConsent','yes');}catch(e){} close(); done(); });
+    wrap.querySelector('[data-act="cancel"]').addEventListener('click',()=>{ close(); setStatus(panel,'Translation cancelled — nothing was sent.','info'); });
+    wrap.querySelector('.oc-consent-backdrop').addEventListener('click',close);
+    wrap.querySelector('[data-act="agree"]').focus();
+  }
+  function translateWithConsent(){
+    if(!raw){ setStatus(panel,'Upload a PDF with readable text first.','error'); return; }
+    requestConsent(()=>translateLive());
   }
 
   async function translateLive(){
@@ -4485,6 +4482,8 @@ INITERS.translate = function(panel){
   }
 
   const actions=document.createElement('div'); actions.className='actions';
+  const runBtn=document.createElement('button'); runBtn.className='btn btn-primary'; runBtn.innerHTML='<i class="fa-solid fa-language"></i> Translate text';
+  runBtn.addEventListener('click',translateWithConsent);
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-download"></i> Download translation';
   btn.addEventListener('click',async()=>{
     const result=prev.querySelector('#trOut').value;
@@ -4515,18 +4514,18 @@ INITERS.translate = function(panel){
     fields[1].style.display=sideShown?'none':'';
     viewBtn.innerHTML=sideShown?'<i class="fa-solid fa-columns"></i> Single view':'<i class="fa-solid fa-columns"></i> Side-by-side';
   });
-  actions.appendChild(btn); actions.appendChild(copyBtn); actions.appendChild(viewBtn);
+  actions.appendChild(runBtn); actions.appendChild(btn); actions.appendChild(copyBtn); actions.appendChild(viewBtn);
   panel.insertBefore(actions,panel.querySelector('.status'));
 
   opts.querySelector('#trSwap').addEventListener('click',()=>{
     const a=panel.querySelector('#trFrom'),b=panel.querySelector('#trTo');
     if(a.value==='auto')a.value='en';
     const v=a.value; a.value=b.value; b.value=v;
-    if(raw)translateLive();
+    if(raw&&hasConsent())translateLive();
   });
   ['trFrom','trTo'].forEach(id=>panel.querySelector('#'+id).addEventListener('change',()=>{
     clearTimeout(changeTimer);
-    changeTimer=setTimeout(()=>{if(raw)translateLive();},250);
+    changeTimer=setTimeout(()=>{if(raw&&hasConsent())translateLive();},250);
   }));
 };
 

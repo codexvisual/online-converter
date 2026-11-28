@@ -17,7 +17,7 @@ const GUIDE={
   'Image Tools':{why:'Images are the heaviest part of most web pages. Compressing, resizing and converting them locally keeps sites fast without uploading personal photos to a third-party server.',uses:['Preparing product photos for an online shop','Resizing a screenshot for a presentation','Removing a plain background from a profile picture'],tip:'Export WebP for the web and PNG when transparency matters.'}
 };
 function privacyNote(t){
-  if(t.id==='translate') return 'Translate PDF is the one deliberate exception: it sends only the extracted text to a translation service so the live preview can work. Your PDF file, filename and pages are never uploaded.';
+  if(t.id==='translate') return 'Translate PDF is the one deliberate exception. After you agree, only the extracted text is sent to a third-party translation service (Google Translate or MyMemory). Your PDF file, filename and pages are never uploaded, and nothing is sent before consent.';
   if(t.id==='image-upscale') return 'The AI engine downloads an open-source Real-ESRGAN model (~5 MB) once and caches it in your browser; inference then runs locally. Your image itself is never uploaded.';
   return 'This tool processes your file entirely inside your browser tab. Nothing is uploaded, stored on a server, or shared. The download is generated on your device, so the original file stays private.';
 }
@@ -61,15 +61,17 @@ function toolPage(t){
 <div class="container" style="padding:20px 0">
   <nav class="tool-crumb" aria-label="Breadcrumb"><a href="./">Home</a> <i class="fa-solid fa-chevron-right"></i> <span>${esc(t.title)}</span></nav>
 </div>
-<div id="app"><div class="container" style="padding:28px 0"><h1>${esc(t.title)}</h1><p style="max-width:760px;color:var(--muted)">${esc(t.metaDescription)}</p></div></div>
+<div id="app"><div class="container" style="padding:28px 0"><h1>${esc(t.title)}${t.id==='translate'?' <span class="online-badge">Online service</span>':''}</h1><p style="max-width:760px;color:var(--muted)">${esc(t.metaDescription)}</p></div></div>
 <div class="ad-slot" aria-label="Advertisement" style="min-height:90px;margin:24px auto;max-width:880px"></div>
 <section class="seo-block container" style="padding:40px 20px;max-width:880px">
   <p class="seo-lead">${esc(t.longDesc)}</p>
-  <p>Before you begin, gather the files you want to work with and keep an untouched copy of the originals. There is no sign-up and no waiting room: the tool opens instantly and runs on your device. Very large files depend on your computer's available memory, so close unused tabs if a document is unusually big.</p>
+  <p>Before you begin, gather the files you want to work with and keep an untouched copy of the originals. ${t.id==='translate'?'This tool uses an online service: extracted text is sent only after you agree.':'There is no sign-up and no waiting room: the tool opens instantly and runs on your device.'} Very large files depend on your computer's available memory, so close unused tabs if a document is unusually big.</p>
   <h2>How to Use ${esc(t.title)}</h2>
   <ol>${t.howToSteps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
-  <h2>Key Features &amp; Privacy Guarantee</h2>
+  <h2>Key Features</h2>
   <ul>${t.features.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
+  ${t.id==='pdf-to-pdfa'?'<p class="tool-note tool-note--warn">This tool prepares a PDF for archiving. It does <strong>not</strong> produce a certified PDF/A file.</p>':''}
+  ${t.id==='edit'?'<p class="tool-note tool-note--warn">Edited text may remain in the file’s hidden text layer. Use Redact for sensitive content.</p>':''}
   <h2>Why Use ${esc(t.title)}?</h2>
   <p>${esc((GUIDE[t.category]||GUIDE['Image Tools']).why)}</p>
   <h2>Common Use Cases</h2>
@@ -85,7 +87,7 @@ function toolPage(t){
   <p>Every tool page includes a "Report a problem" button. If a file does not behave as expected, tell us the tool name, your browser and a short description — please do not send the actual document. You can also browse the related tools below; many workflows combine two or three tools, for example converting a file and then compressing the result before sharing.</p>
   <h2>Related Tools</h2>
   <div class="related-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px">
-    ${related.map(r=>`<a href="tools/${r.slug}/" class="card" style="padding:10px">${esc(r.title)}</a>`).join('')}
+    ${related.map(r=>`<a href="tools/${r.slug}/" class="card" style="padding:10px">${esc(r.title)}${r.id==='translate'?' <span class="online-badge">Online service</span>':''}</a>`).join('')}
   </div>
 </section>
 </main>
@@ -108,7 +110,7 @@ function toolsIndexPage(){
     return `<section style="margin:0 0 30px">
   <h2 style="font-size:17px;margin:0 0 12px">${esc(c)} <span style="font-weight:400;color:var(--muted);font-size:13px">(${items.length})</span></h2>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    ${items.map(t=>`<a class="card" style="padding:10px 12px;font-size:14px" href="${t.slug}/">${esc(t.title)}</a>`).join('\n    ')}
+    ${items.map(t=>`<a class="card" style="padding:10px 12px;font-size:14px" href="${t.slug}/">${esc(t.title)}${t.id==='translate'?' <span class="online-badge">Online service</span>':''}</a>`).join('\n    ')}
   </div>
 </section>`;
   }).join('\n');
