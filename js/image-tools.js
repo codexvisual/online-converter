@@ -701,7 +701,7 @@ INITERS['photo-editor']=function(panel){
 /* 7 — Upscale Image */
 INITERS['image-upscale']=function(panel){
   const AI_MODEL='https://huggingface.co/Heliosoph/realesrgan-onnx/resolve/main/realesr-general-x4v3.onnx';
-  const AI_WASM='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.0/dist/';
+  const AI_WASM=(window.__BASE_PATH__||'')+'assets/vendor/';
   const TILE=128,PAD=8,SCALE=4;
 
   function cropId(src,x,y,w,h){

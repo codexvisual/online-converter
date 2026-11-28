@@ -6,7 +6,7 @@ if(typeof window.t!=='function'){
   window.I18N={lang:'en',DICTS:{},LANGS:[]};
 }
 if(window.pdfjsLib && pdfjsLib.GlobalWorkerOptions){
-  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc=(window.__BASE_PATH__||'')+'assets/vendor/pdf.worker.min.js';
 }
 /* Remove obsolete localStorage translation cache (consent-based, session-only now). */
 try{Object.keys(localStorage).filter(k=>k.indexOf('oc-tr3|')===0).forEach(k=>localStorage.removeItem(k));}catch(e){}
@@ -301,6 +301,16 @@ function offerDownload(panel,blob,name){
   toast('Ready: '+name,'success');
 }
 function setStatus(panel,msg,type){ const el=panel.querySelector('.status'); if(type==='error') window.__ocLastError=msg; if(!el)return; el.textContent=msg; el.className='status show '+(type||''); if(type!=='error'){ const h=panel.querySelector('.error-hint'); if(h) h.remove(); } }
+function isEncryptedPdf(bytes){
+  try{ return /\/Encrypt/.test(new TextDecoder('latin1').decode(bytes)); }catch(e){ return false; }
+}
+function unlockRequired(panel,name){
+  setStatus(panel,'This PDF is password protected. Unlock it first with the Unlock PDF tool'+(name?' ('+name+')':'')+'.','error');
+  showErrorHint(panel,'unlock','Open Unlock PDF');
+}
+function sanitizeHtml(html){
+  return ensureLib('DOMPurify').then(()=>DOMPurify.sanitize(html,{USE_PROFILES:{html:true}}));
+}
 function showErrorHint(panel,id,label){
   let box=panel.querySelector('.error-hint');
   if(!box){ box=document.createElement('div'); box.className='error-hint'; panel.insertBefore(box,panel.querySelector('.status')); }
@@ -366,7 +376,9 @@ function createDropzone(panel,{accept,multiple,onFiles,core=true}){
     if(!list || !list.length) return;
     const big=list.filter(f=>f.size>150*1024*1024);
     if(big.length) toast(big.length+' file(s) exceed 150 MB and may be slow to process.','warn',5200);
-    if(core){ await waitForCore('PDFLib'); await waitForCore('pdfjsLib'); }
+    try{
+      if(core){ await waitForCore('PDFLib'); await waitForCore('pdfjsLib'); }
+    }catch(e){ setStatus(panel,e.message,'error'); return; }
     onFiles(list);
   };
   dz.addEventListener('drop',e=>{handle([...e.dataTransfer.files]);});
@@ -376,16 +388,18 @@ function createDropzone(panel,{accept,multiple,onFiles,core=true}){
 }
 
 const LIB_URLS={
-  docx:['https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.iife.js','https://unpkg.com/docx@8.5.0/build/index.iife.js'],
-  XLSX:['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'],
-  PptxGenJS:['https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js','https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'],
-  mammoth:['https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js','https://unpkg.com/mammoth@1.6.0/mammoth.browser.min.js'],
-  html2pdf:['https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js','https://unpkg.com/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'],
-  Tesseract:['https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js','https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'],
-ort:['https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.0/dist/ort.all.min.js','https://unpkg.com/onnxruntime-web@1.19.0/dist/ort.all.min.js'],
-  heic2any:['https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js','https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js'],
-  UTIF:['https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js','https://unpkg.com/utif@3.1.0/UTIF.js'],
-  PSD:['https://cdn.jsdelivr.net/npm/psd.js@3.0.0/dist/psd.min.js','https://unpkg.com/psd.js@3.0.0/dist/psd.min.js'],
+  docx:['assets/vendor/docx.iife.js','https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.iife.js'],
+  XLSX:['assets/vendor/xlsx.full.min.js','https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'],
+  PptxGenJS:['assets/vendor/pptxgen.bundle.js','https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'],
+  mammoth:['assets/vendor/mammoth.browser.min.js','https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js'],
+  html2pdf:['assets/vendor/html2pdf.bundle.min.js','https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'],
+  Tesseract:['assets/vendor/tesseract.min.js','https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'],
+  ORT:['assets/vendor/ort.all.min.js','https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.0/dist/ort.all.min.js'],
+  heic2any:['assets/vendor/heic2any.min.js','https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'],
+  UTIF:['assets/vendor/UTIF.js','https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js'],
+  PSD:['assets/vendor/psd.index.js','https://cdn.jsdelivr.net/npm/psd.js@3.9.2/dist/index.js'],
+  DOMPurify:['assets/vendor/purify.min.js','https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js'],
+  saveAs:['assets/vendor/FileSaver.min.js','https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js']
 };
 const localScriptPromises={};
 function ensureLocalScript(src){
@@ -398,26 +412,18 @@ function ensureLocalScript(src){
   return localScriptPromises[src];
 }
 const LIB_SRI={
- "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js": "sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2",
  "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.iife.js": "sha384-v5JwXHXYQQRi5zRcJWDssEQsr2vhTpf4uXXDq+4OV6/mtd8zOakGLqBxLpmumXKr",
- "https://unpkg.com/docx@8.5.0/build/index.iife.js": "sha384-v5JwXHXYQQRi5zRcJWDssEQsr2vhTpf4uXXDq+4OV6/mtd8zOakGLqBxLpmumXKr",
- "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js": "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw",
- "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js": "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw",
+ "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js": "sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT",
  "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js": "sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ",
- "https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js": "sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ",
  "https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js": "sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz",
- "https://unpkg.com/mammoth@1.6.0/mammoth.browser.min.js": "sha384-nFoSjZIoH3CCp8W639jJyQkuPHinJ2NHe7on1xvlUA7SuGfJAfvMldrsoAVm6ECz",
  "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js": "sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc",
- "https://unpkg.com/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js": "sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc",
- "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js": "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F",
- "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js": "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F",
+ "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js": "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F",
  "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.0/dist/ort.all.min.js": "sha384-ZhoKUGnbDvUkS76iXApwmz5Eylb1sS8JBKxV5+O86ywkdOBBD50E593K5HrA5g3k",
- "https://unpkg.com/onnxruntime-web@1.19.0/dist/ort.all.min.js": "sha384-ZhoKUGnbDvUkS76iXApwmz5Eylb1sS8JBKxV5+O86ywkdOBBD50E593K5HrA5g3k",
  "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js": "sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL",
- "https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js": "sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL",
  "https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js": "sha384-RyBmXHdfZ/Uon+ud+/AqSyWpUWnKYt2tkRG/P4gWoRUGDU+qIAV3tGBPNlYTBZEF",
- "https://unpkg.com/utif@3.1.0/UTIF.js": "sha384-RyBmXHdfZ/Uon+ud+/AqSyWpUWnKYt2tkRG/P4gWoRUGDU+qIAV3tGBPNlYTBZEF",
- "https://unpkg.com/reamkit@1.36.1/dist/esm/index.js?module": "sha384-wzaXkSWnNIpO06zD4HZQ/WX2BMx808SlT8Lq3GVrnZMgf4gQ/j8mGntfudYUqHLs"
+ "https://cdn.jsdelivr.net/npm/psd.js@3.9.2/dist/index.js": "sha384-sZ4a2y4Nl987yJ5Q6/ZvJ3EcqyidmEKvX6h6u66W26wbSX54+bL7nTYYW9b9sEW/",
+ "https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js": "sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc",
+ "https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js": "sha384-PlRSzpewlarQuj5alIadXwjNUX+2eNMKwr0f07ShWYLy8B6TjEbm7ZlcN/ScSbwy"
 };
 const libPromises={};
 function ensureLib(name,ms=20000){
@@ -445,7 +451,13 @@ function ensureLib(name,ms=20000){
 const thumbCache=new WeakMap();
 function waitForCore(name,ms=12000){
   if(window[name]) return Promise.resolve();
-  return new Promise(res=>{const t0=Date.now();const iv=setInterval(()=>{if(window[name]||Date.now()-t0>ms){clearInterval(iv);res();}},100);});
+  return new Promise((res,rej)=>{
+    const t0=Date.now();
+    const iv=setInterval(()=>{
+      if(window[name]){ clearInterval(iv); res(); }
+      else if(Date.now()-t0>ms){ clearInterval(iv); rej(new Error('Required library failed to load. Check your connection and reload.')); }
+    },100);
+  });
 }
 /* Reflow every page onto a target page size using canvas rasterization (reliable across pdf-lib builds) */
 async function normalizePageSize(source,target,margin=24){
@@ -1638,6 +1650,7 @@ INITERS.batch = function(panel){
         if(cancel){ setStatus(panel,'Cancelled. No download generated.','info'); return; }
         setStatus(panel,'Processing file '+(i+1)+' of '+files.length+'…','info');
         const bytes=new Uint8Array(await f.arrayBuffer());
+        if(isEncryptedPdf(bytes)){ unlockRequired(panel,f.name); return; }
         const doc=await PDFDocument.load(bytes,{ignoreEncryption:true});
         const pages=doc.getPages();
         if(op==='rotate') pages.forEach(p=>p.setRotation(degrees((p.getRotation().angle+rot)%360)));
@@ -2831,6 +2844,7 @@ INITERS['pdf-to-pdfa'] = function(panel){
       showProgress(panel,true); setProgress(panel,10);
       const {PDFDocument}=PDFLib;
       const orig=new Uint8Array(await files[0].arrayBuffer());
+      if(isEncryptedPdf(orig)){ unlockRequired(panel); return; }
       const mode=panel.querySelector('#paMode').value;
       const found=[];
       let doc;
@@ -2932,7 +2946,8 @@ INITERS['word-to-pdf'] = function(panel){
       const orient=panel.querySelector('#w2pOri').value;
       const margin=parseInt(panel.querySelector('#w2pMargin').value)||10;
       const opt={margin, filename:'converted.pdf', image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2}, jsPDF:{unit:'pt',format:pageSize,orientation:orient}};
-      const blob=await html2pdf().set(opt).from(result.value).outputPdf('blob');
+      const safe=await sanitizeHtml(result.value);
+      const blob=await html2pdf().set(opt).from(safe).outputPdf('blob');
       offerDownload(panel,blob,'converted.pdf');
       setStatus(panel,'Converted!','success');
     }catch(e){friendlyError(panel,e);}
@@ -2972,7 +2987,8 @@ INITERS['excel-to-pdf'] = function(panel){
       const margin=parseInt(panel.querySelector('#e2pMargin').value)||10;
       const opt={margin, filename:'converted.pdf', html2canvas:{scale:2}, jsPDF:{unit:'pt',format:pageSize,orientation:orient}};
       await ensureLib('html2pdf');
-      const blob=await html2pdf().set(opt).from(html).outputPdf('blob');
+      const safe=await sanitizeHtml(html);
+      const blob=await html2pdf().set(opt).from(safe).outputPdf('blob');
       offerDownload(panel,blob,'converted.pdf');
       setStatus(panel,'Converted!','success');
     }catch(e){friendlyError(panel,e);}
@@ -2997,21 +3013,9 @@ INITERS['ppt-to-pdf'] = function(panel){
     try{
       showProgress(panel,true); setStatus(panel,'Converting slides…','info');
       const bytes=new Uint8Array(await files[0].arrayBuffer());
-      let pdfBytes=null;
-      try{
-        const mod=await Promise.race([
-          import('https://unpkg.com/reamkit@1.36.1/dist/esm/index.js?module'),
-          new Promise((_,rej)=>setTimeout(()=>rej(new Error('renderer timeout')),8000))
-        ]);
-        const {Ream}=mod;
-        const doc=Ream.parse(bytes);
-        pdfBytes=await doc.convert('pdf');
-      }catch(err){
-        // Fallback: extract slide text and images with JSZip
-        pdfBytes=await pptxFallbackPdf(bytes);
-      }
+      const pdfBytes=await pptxFallbackPdf(bytes);
       offerDownload(panel, new Blob([pdfBytes],{type:'application/pdf'}),'converted.pdf');
-      setStatus(panel,'Converted!','success');
+      setStatus(panel,'Converted slide text only — original layout is not preserved.','info');
     }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
@@ -3077,7 +3081,8 @@ INITERS['html-to-pdf'] = function(panel){
       const margin=parseInt(panel.querySelector('#h2pMargin').value)||10;
       const opt={margin, filename:'converted.pdf', html2canvas:{scale:2}, jsPDF:{unit:'pt',format:pageSize}};
       await ensureLib('html2pdf');
-      const blob=await html2pdf().set(opt).from(html).outputPdf('blob');
+      const safe=await sanitizeHtml(html);
+      const blob=await html2pdf().set(opt).from(safe).outputPdf('blob');
       offerDownload(panel,blob,'converted.pdf');
       setStatus(panel,'Converted!','success');
     }catch(e){friendlyError(panel,e);}
@@ -3567,6 +3572,7 @@ INITERS.repair = function(panel){
       showProgress(panel,true); setProgress(panel,10);
       const {PDFDocument}=PDFLib;
       const orig=new Uint8Array(await files[0].arrayBuffer());
+      if(isEncryptedPdf(orig)){ unlockRequired(panel); return; }
       const mode=panel.querySelector('#rpMode').value;
       const scale=parseFloat(panel.querySelector('#rpScale').value)||1.5;
       let bytes=orig, method='', doc=null, reportText='';
@@ -4014,7 +4020,9 @@ INITERS.redact = function(panel){
     const live=layer.querySelector('.redact-box--live'); if(live) live.remove();
     if(drawing.w>5 && drawing.h>5){
       const r=stage.getBoundingClientRect();
-      boxes.push({page:pageNum,x:Math.min(drawing.x,drawing.x+(drawing.w||0)),y:Math.min(drawing.y,drawing.y+(drawing.h||0)),w:drawing.w,h:drawing.h});
+      const bx=Math.min(drawing.x,drawing.x+(drawing.w||0)),by=Math.min(drawing.y,drawing.y+(drawing.h||0));
+      boxes.push({page:pageNum,x:bx,y:by,w:drawing.w,h:drawing.h,
+        xr:bx/vp.width,yr:by/vp.height,wr:drawing.w/vp.width,hr:drawing.h/vp.height});
       drawBoxes();
     }
     drawing=null;
@@ -4038,7 +4046,9 @@ INITERS.redact = function(panel){
             const x=it.transform[4],y=it.transform[5];
             const w=it.width||(it.str.length*(it.height||10)*0.5),h=it.height||10;
             const sc=vp.width/base.width;
-            boxes.push({page:pageNum,x:x*sc,y:(base.height-y-h)*sc,w:w*sc,h:h*sc});
+            const bx=x*sc,by=(base.height-y-h)*sc,bw=w*sc,bh=h*sc;
+            boxes.push({page:pageNum,x:bx,y:by,w:bw,h:bh,
+              xr:bx/vp.width,yr:by/vp.height,wr:bw/vp.width,hr:bh/vp.height});
             n++;
           });
           drawBoxes();
@@ -4068,11 +4078,9 @@ INITERS.redact = function(panel){
           cv.width=v.width; cv.height=v.height;
           const ctx=cv.getContext('2d');
           await page.render({canvasContext:ctx,viewport:v}).promise;
-          const firstW=(await PDFLib.PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()))).getPage(0).getWidth();
-          const factor=vp.width/firstW;
           boxes.filter(b=>b.page===pno).forEach(b=>{
             ctx.fillStyle='#000';
-            ctx.fillRect(b.x/factor*sc,b.y/factor*sc,b.w/factor*sc,b.h/factor*sc);
+            ctx.fillRect(b.xr*cv.width,b.yr*cv.height,b.wr*cv.width,b.hr*cv.height);
           });
           const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.92));
           const img=await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
@@ -4084,11 +4092,10 @@ INITERS.redact = function(panel){
         setStatus(panel,'Redacted '+boxes.length+' area(s) — pages flattened, no selectable text remains.','success');
       }else{
         const doc=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()));
-        const scale=vp.width/doc.getPage(0).getWidth();
         for(const b of boxes){
           const page=doc.getPage(Math.min(b.page-1,doc.getPageCount()-1));
-          const ph=page.getHeight();
-          page.drawRectangle({x:b.x/scale,y:ph-(b.y+b.h)/scale,width:b.w/scale,height:b.h/scale,color:PDFLib.rgb(0,0,0)});
+          const {width,height}=page.getSize();
+          page.drawRectangle({x:b.xr*width,y:height-(b.yr+b.hr)*height,width:b.wr*width,height:b.hr*height,color:PDFLib.rgb(0,0,0)});
         }
         offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'redacted.pdf');
         setStatus(panel,'Overlay-only mode — text is still selectable underneath. Use Flatten for real redaction.','info');

@@ -7,6 +7,7 @@
 /* All relative URLs resolve against the site root, even on clean URLs like /tools/merge/. */
 window.__BASE_PATH__=document.baseURI.replace(location.origin,'');
 </script>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://translate.googleapis.com https://api.mymemory.translated.net https://huggingface.co https://cdn.jsdelivr.net https://cdn.sheetjs.com https://tessdata.projectnaptha.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Online Converter - Every tool you need to work with PDFs</title>
 <link rel="icon" type="image/png" href="assets/favicon.png" />
@@ -305,13 +306,12 @@ window.__BASE_PATH__=document.baseURI.replace(location.origin,'');
 
   <button class="to-top" id="toTop" aria-label="Back to top" title="Back to top"><i class="fa-solid fa-arrow-up"></i></button>
 
-  <!-- Libraries -->
-  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" async></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous" async></script>
-  
-  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" async></script>
-  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js" integrity="sha384-PlRSzpewlarQuj5alIadXwjNUX+2eNMKwr0f07ShWYLy8B6TjEbm7ZlcN/ScSbwy" crossorigin="anonymous" async></script>
-            <script src="js/i18n.js" defer></script>
+  <!-- Libraries (self-hosted with CDN fallback) -->
+  <script src="assets/vendor/pdf-lib.min.js" async onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';this.integrity='sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI';this.crossOrigin='anonymous';"></script>
+  <script src="assets/vendor/pdf.min.js" async onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';this.integrity='sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';this.crossOrigin='anonymous';"></script>
+  <script src="assets/vendor/jszip.min.js" async onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';this.integrity='sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG';this.crossOrigin='anonymous';"></script>
+  <script src="assets/vendor/FileSaver.min.js" async onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js';this.integrity='sha384-PlRSzpewlarQuj5alIadXwjNUX+2eNMKwr0f07ShWYLy8B6TjEbm7ZlcN/ScSbwy';this.crossOrigin='anonymous';"></script>
+  <script src="js/i18n.js" defer></script>
   <script src="js/app.js" defer></script>
   <script src="js/image-tools.js" defer></script>
   <script src="js/image-utils.js" defer></script>
