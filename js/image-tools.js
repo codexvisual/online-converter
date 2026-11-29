@@ -191,12 +191,13 @@ function makeLive(panel,extra,cfg){
 
 /* --------------------------- tool framework --------------------------- */
 function imageTool(panel,cfg){
-  let files=[], live=null;
+  let files=[], live=null, running=false;
   const status=panel.querySelector('.status');
   createDropzone(panel,{accept:cfg.accept||IMG_ACCEPT,multiple:cfg.multiple!==false,core:false,onFiles:f=>{
     files=[...f]; renderList();
     if(cfg.render && live) live.setSource(files[0]);
     if(cfg.onFiles) cfg.onFiles(files,extra,get,live);
+    if(cfg.auto && files.length) run();
   }});
   const list=document.createElement('div'); list.className='file-list image-file-list';
   const optsEl=document.createElement('div'); optsEl.className='options image-options'; optsEl.innerHTML=cfg.options||'';
@@ -222,17 +223,19 @@ function imageTool(panel,cfg){
     })();
   }
   const ctl=taskController(panel,actions.querySelector('button'));
-  actions.querySelector('button').addEventListener('click',async()=>{
+  async function run(){
+    if(running) return;
     if(!files.length){ setStatus(panel,t('status_select'),'error'); return; }
-    ctl.start();
+    running=true; ctl.start();
     try{
       const items=await cfg.process(files,get,panel,extra,live,ctl);
       setProgress(panel,100);
       await deliverItems(panel,items,cfg.zipName||'images');
       setStatus(panel,'Done · '+items.length+' image(s) ready.','success');
     }catch(e){ friendlyError(panel,e); }
-    finally{ ctl.done(); }
-  });
+    finally{ ctl.done(); running=false; }
+  }
+  actions.querySelector('button').addEventListener('click',run);
   return {panel,extra:()=>extra,get,files:()=>files,live:()=>live};
 }
 
@@ -347,32 +350,53 @@ async function makeBlurUI(extra,im){
 const BG_WORKER_SRC = `
 self.onmessage=function(e){
   var d=e.data,data=new Uint8ClampedArray(d.buffer),w=d.width,h=d.height,tol=d.tol,feather=d.feather;
-  var dist=function(p,c){return Math.abs(data[p]-c[0])+Math.abs(data[p+1]-c[1])+Math.abs(data[p+2]-c[2]);};
+  var N=w*h;
+  function rgb(p,c){var dr=data[p]-c[0],dg=data[p+1]-c[1],db=data[p+2]-c[2];return Math.sqrt((dr*dr+dg*dg+db*db)/3);}
+  function median(v){v.sort(function(a,b){return a-b;});return v.length?v[v.length>>1]:0;}
+  var sx=[],sy=[],sz=[];
+  function sample(p){sx.push(data[p]);sy.push(data[p+1]);sz.push(data[p+2]);}
+  var step=Math.max(1,Math.floor(Math.min(w,h)/120));
+  for(var x=0;x<w;x+=step){sample(x*4);sample(((h-1)*w+x)*4);}
+  for(var y=0;y<h;y+=step){sample(y*w*4);sample((y*w+w-1)*4);}
+  var bg=[median(sx),median(sy),median(sz)];
+  function edgeBg(ids){
+    var s=[0,0,0],n=0;
+    for(var k=0;k<ids.length;k++){var p=ids[k]*4;if(rgb(p,bg)<=tol*1.8){s[0]+=data[p];s[1]+=data[p+1];s[2]+=data[p+2];n++;}}
+    return n?[s[0]/n,s[1]/n,s[2]/n]:bg;
+  }
   var rowBg=[],colBg=[];
-  for(var y=0;y<h;y++){
-    var a=y*w*4,b=(y*w+w-1)*4;
-    rowBg.push([(data[a]+data[b])/2,(data[a+1]+data[b+1])/2,(data[a+2]+data[b+2])/2]);
+  for(var y=0;y<h;y++)rowBg.push(edgeBg([y*w,y*w+w-1]));
+  for(var x=0;x<w;x++)colBg.push(edgeBg([x,(h-1)*w+x]));
+  function score(x,y){var p=(y*w+x)*4;return Math.min(rgb(p,bg),rgb(p,rowBg[y]),rgb(p,colBg[x]));}
+  /* Flood fill from the image border: only background connected to the edge
+     is removed, so a subject with similar colours keeps its interior. */
+  var seen=new Uint8Array(N),queue=new Int32Array(N),head=0,tail=0;
+  function add(i){if(seen[i])return;seen[i]=1;queue[tail++]=i;}
+  for(var x=0;x<w;x++){if(score(x,0)<=tol)add(x);if(score(x,h-1)<=tol)add((h-1)*w+x);}
+  for(var y=1;y<h-1;y++){if(score(0,y)<=tol)add(y*w);if(score(w-1,y)<=tol)add(y*w+w-1);}
+  while(head<tail){
+    var i=queue[head++],x=i%w,y=(i-x)/w;
+    if(x>0&&!seen[i-1]&&score(x-1,y)<=tol)add(i-1);
+    if(x<w-1&&!seen[i+1]&&score(x+1,y)<=tol)add(i+1);
+    if(y>0&&!seen[i-w]&&score(x,y-1)<=tol)add(i-w);
+    if(y<h-1&&!seen[i+w]&&score(x,y+1)<=tol)add(i+w);
   }
-  for(var x=0;x<w;x++){
-    var a=x*4,b=((h-1)*w+x)*4;
-    colBg.push([(data[a]+data[b])/2,(data[a+1]+data[b+1])/2,(data[a+2]+data[b+2])/2]);
+  var alpha=new Uint8Array(N);alpha.fill(255);
+  for(var i=0;i<N;i++){
+    if(!seen[i])continue;
+    var x=i%w,y=(i-x)/w,s=score(x,y);
+    alpha[i]=s<tol*0.6?0:(s>=tol?255:Math.round(255*(tol-s)/(tol*0.4)));
   }
-  for(var y=0;y<h;y++)for(var x=0;x<w;x++){
-    var p=(y*w+x)*4;
-    var d1=dist(p,rowBg[y]),d2=dist(p,colBg[x]);
-    var dd=d1<d2?d1:d2;
-    if(dd<=tol)data[p+3]=dd<tol*0.65?0:Math.round(255*(tol-dd)/(tol*0.35));
-  }
-  if(feather>0){
-    var N=w*h,a2=new Uint8Array(N);for(var i=0;i<N;i++)a2[i]=data[i*4+3];
-    var out=a2.slice();
-    for(var yy=1;yy<h-1;yy++)for(var xx=1;xx<w-1;xx++){
-      var id=yy*w+xx;if(a2[id]===0||a2[id]===255)continue;
-      var sum=0;for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++)sum+=a2[(yy+dy)*w+xx+dx];
-      out[id]=Math.round(a2[id]+(sum/9-a2[id])*(feather/100));
+  if(feather>0&&feather<100){
+    var blurred=alpha.slice(),f=feather/100;
+    for(var y=1;y<h-1;y++)for(var x=1;x<w-1;x++){
+      var i=y*w+x,v=alpha[i];if(v===0||v===255)continue;
+      var sum=0;for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++)sum+=alpha[i+dy*w+dx];
+      blurred[i]=Math.round(v+(sum/9-v)*f);
     }
-    for(var i=0;i<N;i++)data[i*4+3]=out[i];
+    alpha=blurred;
   }
+  for(var i=0;i<N;i++)data[i*4+3]=alpha[i];
   self.postMessage({id:d.id,buffer:data.buffer,width:w,height:h},[data.buffer]);
 };
 `;
@@ -896,7 +920,7 @@ INITERS['remove-bg']=function(panel){
     const bg=get('bgColor');
     if(bg&&bg!=='transparent'){ ctx.globalCompositeOperation='destination-over';ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over'; }
   };
-  imageTool(panel,{button:'Remove background',zipName:'no_background',render,
+  imageTool(panel,{button:'Remove background',zipName:'no_background',render,auto:true,
     options:opts([
       presets([['45','Auto remove'],['20','Fine edges'],['80','Aggressive']]),
       range('bgTol','Tolerance',10,120,45),range('bgFeather','Edge smoothing',0,100,25),

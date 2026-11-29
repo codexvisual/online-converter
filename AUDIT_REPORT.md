@@ -120,7 +120,8 @@ Phase 7 is the current work.
   as `#/tool/image-resize?t=...` still render the correct tool and canonical URL.
 - Removed a duplicate `features` key in `INFO` (dead code shadowed by the later definition).
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
-- `sw.js` cache bumped to `oc-shell-v59`; viewport, a11y and console audits show no duplicate
+- Remove background now processes images **automatically on upload** (button remains for re-running). The worker uses border-connected flood fill with a median background colour plus per-row/column estimates, so gradients and subjects with background-like colours survive instead of being erased wholesale.
+- `sw.js` cache bumped to `oc-shell-v60`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -144,6 +145,7 @@ Phase 7 is the current work.
 
 ## Remaining risks
 
+- **Remove background** is a deterministic plain-background remover (flood fill from the border), not AI segmentation like remove.bg. Complex or textured backgrounds may leave residue or need a tighter tolerance; no model is downloaded.
 - **Translate PDF** depends on a third-party translation endpoint and its CORS behaviour.
   Consent is enforced, but availability is outside our control.
 - **Offline** covers the app shell, UI and most libraries. First-run OCR language data and
