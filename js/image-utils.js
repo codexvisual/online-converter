@@ -21,12 +21,35 @@ function shell(panel,cfg){
   let files=[];
   const status=panel.querySelector('.status');
   const opts=document.createElement('div');opts.className='options';opts.innerHTML=cfg.options||'';
+  const info=document.createElement('div');info.className='util-file-info';info.hidden=true;
   const result=document.createElement('div');result.className='util-result';
   const actions=document.createElement('div');actions.className='actions';
   actions.innerHTML='<button class="btn btn-primary" type="button"><i class="fa-solid fa-wand-magic-sparkles"></i> '+esc(cfg.button||'Process')+'</button>';
-  panel.insertBefore(opts,status);panel.insertBefore(result,status);panel.insertBefore(actions,status);
-  createDropzone(panel,{accept:cfg.accept||'image/*',multiple:cfg.multiple!==false,core:false,onFiles:f=>{
-    files=[...f];
+  panel.insertBefore(opts,status);panel.insertBefore(info,status);panel.insertBefore(result,status);panel.insertBefore(actions,status);
+  function syncInfo(){
+    const bytes=files.reduce((n,f)=>n+(f.size||0),0);
+    info.hidden=!files.length;
+    info.innerHTML=files.length+' file'+(files.length===1?'':'s')+' · '+fmt(bytes)
+      +(files.length?' <button type="button" class="util-clear"><i class="fa-solid fa-xmark"></i> Clear</button>':'');
+    const b=info.querySelector('.util-clear');
+    if(b) b.addEventListener('click',()=>{
+      files=[]; result.innerHTML=''; clearDownload(panel); syncInfo();
+      const s=panel.querySelector('.status'); if(s){s.textContent='Selection cleared.';s.className='status show info';}
+    });
+    const h3=dz.querySelector('h3');
+    if(h3) h3.textContent=files.length?(dz.dataset.addLabel||'Add more files'):(dz.dataset.title||'Drop your files here or click to upload');
+    dz.classList.toggle('compact',files.length>0);
+  }
+  const dz=createDropzone(panel,{accept:cfg.accept||'image/*',multiple:cfg.multiple!==false,core:false,
+    title:'Drop your images here or click to upload',onFiles:incoming=>{
+    const picked=[...incoming];
+    if(cfg.multiple===false) files=picked.slice(0,1);
+    else{
+      const key=x=>[x.name,x.size,x.lastModified].join(':');
+      const seen=new Set(files.map(key));
+      picked.forEach(x=>{const k=key(x);if(!seen.has(k)){seen.add(k);files.push(x);}});
+    }
+    clearDownload(panel); syncInfo();
     if(cfg.onFiles) cfg.onFiles(files,result,get);
     else if(cfg.render) cfg.render(files,result,get);
   }});
@@ -53,8 +76,10 @@ INITERS['image-base64']=function(panel){
       r.onload=()=>{
         window.__b64=r.result;
         const raw=String(r.result).split(',')[1]||'';
-        result.innerHTML='<div class="util-stat">'+esc(f.name)+' · '+fmt(f.size)+'</div><textarea id="b64Out" rows="7" readonly>'+esc(get('b64Mode')==='raw'?raw:r.result)+'</textarea><div class="file-hint">Click the text to select it, then press Copy Base64.</div>';
+        result.innerHTML='<div class="util-stat">'+esc(f.name)+' · '+fmt(f.size)+' → ~'+fmt(String(r.result).length)+' of text</div><textarea id="b64Out" rows="7" readonly>'+esc(get('b64Mode')==='raw'?raw:r.result)+'</textarea><div class="file-hint">Click the text to select it, then press Copy Base64.</div>'
+          +'<div class="actions" style="margin-top:10px"><button type="button" class="btn btn-ghost" id="b64Save"><i class="fa-solid fa-file-arrow-down"></i> Save as .txt</button></div>';
         result.querySelector('#b64Out').addEventListener('click',e=>e.target.select());
+        result.querySelector('#b64Save').addEventListener('click',()=>downloadBlob(new Blob([String(r.result)],{type:'text/plain'}),(f.name.replace(/\.[^.]+$/,'')||'image')+'.b64.txt'));
       };r.readAsDataURL(f);
     },
     process:async(files,get,panel,result)=>{
@@ -139,12 +164,17 @@ INITERS['image-metadata']=function(panel){
     options:'<div class="field"><label for="mdF">Output format</label><select id="mdF"><option value="keep">Keep original (re-encode)</option><option value="jpeg">JPG</option><option value="png">PNG</option></select></div>',
     onFiles:(files,result)=>{
       (async()=>{
-        const rows=[];
+        const rows=[],lines=[];
         for(const f of files){
           let dims='—';try{const im=await decodeAny(f);dims=im.width+' × '+im.height;}catch(e){}
           rows.push('<tr><td>'+esc(f.name)+'</td><td>'+esc(f.type||magic(new Uint8Array(await f.slice(0,12).arrayBuffer())))+'</td><td>'+fmt(f.size)+'</td><td>'+dims+'</td></tr>');
+          lines.push(f.name+'\t'+(f.type||'unknown')+'\t'+fmt(f.size)+'\t'+dims);
         }
-        result.innerHTML='<div class="table-wrap"><table class="util-table"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Dimensions</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><div class="file-hint">Re-encoding through canvas removes embedded EXIF/IPTC metadata.</div>';
+        result.innerHTML='<div class="table-wrap"><table class="util-table"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Dimensions</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><div class="file-hint">Re-encoding through canvas removes embedded EXIF/IPTC metadata.</div>'
+          +'<div class="actions" style="margin-top:10px"><button type="button" class="btn btn-ghost" id="mdCopy"><i class="fa-solid fa-copy"></i> Copy summary</button></div>';
+        result.querySelector('#mdCopy').addEventListener('click',async()=>{
+          setStatus(panel,await copyText(lines.join('\n'))?'Summary copied.':'Clipboard blocked - select the table manually.','info');
+        });
       })();
     },
     process:async(files,get,panel)=>{
@@ -217,9 +247,13 @@ INITERS['image-border']=function(panel){
       '<div class="field"><label for="brW">Border width (%)</label><input id="brW" type="range" min="0" max="10" value="2" /></div>',
       '<div class="field"><label for="brR">Rounded corners (%)</label><input id="brR" type="range" min="0" max="25" value="0" /></div>',
       '<div class="field"><label for="brColor">Border colour</label><input id="brColor" type="color" value="#ffffff" /></div>',
-      '<div class="field"><label for="brBg">Mat colour</label><input id="brBg" type="color" value="#1f2328" /></div>'].join(''),
-    fullSize:im=>({w:im.width,h:im.height}),type:()=> 'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-border','jpg'),
-    process:(files,get,p)=>core.processAll(files,get,{panel:p,fullSize:im=>({w:im.width,h:im.height}),render,type:()=> 'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-border','jpg')})
+      '<div class="field"><label for="brBg">Mat colour</label><input id="brBg" type="color" value="#1f2328" /></div>',
+      '<div class="field"><label for="brF">Output format</label><select id="brF"><option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></select></div>'].join(''),
+    fullSize:im=>({w:im.width,h:im.height}),
+    type:g=>g('brF')==='png'?'image/png':g('brF')==='webp'?'image/webp':'image/jpeg',
+    quality:()=>0.94,
+    name:(f,g)=>outName(f,'-border',g('brF')==='png'?'png':g('brF')==='webp'?'webp':'jpg'),
+    process:(files,get,p)=>core.processAll(files,get,{panel:p,fullSize:im=>({w:im.width,h:im.height}),render,type:g=>g('brF')==='png'?'image/png':g('brF')==='webp'?'image/webp':'image/jpeg',quality:()=>0.94,name:(f,g)=>outName(f,'-border',g('brF')==='png'?'png':g('brF')==='webp'?'webp':'jpg')})
   });
   panel.addEventListener('click',e=>{const b=e.target.closest('.preset-btn');if(!b)return;panel.querySelectorAll('.preset-btn').forEach(x=>x.classList.toggle('active',x===b));const p=b.dataset.preset;const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v;};if(p==='none'){set('brPad',0);set('brW',0);set('brR',0);}else if(p==='polaroid'){set('brPad',9);set('brW',1);set('brR',0);set('brColor','#ffffff');set('brBg','#ffffff');}else{set('brPad',6);set('brW',2);set('brR',2);set('brColor','#ffffff');set('brBg','#1f2328');}panel.dispatchEvent(new Event('input',{bubbles:true}));});
 };
@@ -228,7 +262,21 @@ INITERS['image-border']=function(panel){
 INITERS['image-favicon']=function(panel){
   shell(panel,{button:'Generate favicons',multiple:false,
     options:'<div class="field"><label for="fvBg">Background</label><input id="fvBg" type="color" value="#ffffff" /></div><div class="file-hint">Outputs PNG sizes 16, 32, 48, 64, 180 and 512 in a ZIP.</div>',
-    onFiles:(files,result)=>{result.innerHTML='<div class="file-hint">'+esc(files[0].name)+' ready.</div>';},
+    onFiles:(files,result,get)=>{
+      (async()=>{
+        try{
+          const im=await decodeAny(files[0]),bg=get('fvBg')||'#ffffff';
+          const c=canvas(360,118),ctx=c.getContext('2d');
+          ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height);
+          const k=Math.min(92/im.width,92/im.height);
+          ctx.drawImage(im,(104-im.width*k)/2,(104-im.height*k)/2,im.width*k,im.height*k);
+          ctx.fillStyle='#6b7280';ctx.font='12px Inter,Arial,sans-serif';
+          ctx.fillText('Favicon sizes',126,34);ctx.fillText('16 · 32 · 48 · 64',126,58);ctx.fillText('180 · 512 px',126,80);
+          result.innerHTML='<div class="file-hint">'+esc(files[0].name)+' · preview with the chosen background</div>';
+          c.className='util-preview';result.appendChild(c);
+        }catch(e){ result.innerHTML='<div class="file-hint">'+esc(files[0].name)+' ready.</div>'; }
+      })();
+    },
     process:async(files,get,panel)=>{
       const im=await decodeAny(files[0]),bg=get('fvBg')||'#ffffff',out=[];
       for(const s of [16,32,48,64,180,512]){
@@ -244,7 +292,29 @@ INITERS['image-favicon']=function(panel){
 INITERS['image-contact-sheet']=function(panel){
   shell(panel,{button:'Create contact sheet',
     options:'<div class="field"><label for="csCols">Columns</label><input id="csCols" type="number" min="1" max="8" value="4" /></div><div class="field"><label for="csCell">Thumb size (px)</label><input id="csCell" type="number" min="64" max="400" value="220" /></div><div class="field"><label for="csBg">Background</label><input id="csBg" type="color" value="#f7f8fa" /></div>',
-    onFiles:(files,result)=>{result.innerHTML='<div class="file-hint">'+files.length+' image(s) will be arranged in a labelled grid.</div>';},
+    onFiles:(files,result,get)=>{
+      (async()=>{
+        try{
+          const cols=Math.max(1,Math.min(8,Number(get('csCols'))||4));
+          const cell=Math.max(64,Math.min(400,Number(get('csCell'))||220));
+          const rows=Math.min(Math.ceil(files.length/cols),4), s=Math.min(1,360/(cols*cell));
+          const c=canvas(Math.round(cols*cell*s),Math.round(rows*(cell+26)*s));
+          const ctx=c.getContext('2d');ctx.scale(s,s);
+          ctx.fillStyle=get('csBg')||'#f7f8fa';ctx.fillRect(0,0,cols*cell,rows*(cell+26));
+          for(let i=0;i<Math.min(files.length,cols*rows);i++){
+            const x=(i%cols)*cell,y=Math.floor(i/cols)*(cell+26);
+            try{
+              const im=await decodeAny(files[i]),k=Math.min((cell-8)/im.width,(cell-8)/im.height);
+              ctx.drawImage(im,x+(cell-im.width*k)/2+4,y+4,im.width*k,im.height*k);
+            }catch(e){}
+            ctx.fillStyle='#1f2328';ctx.font='11px Inter,Arial,sans-serif';ctx.textAlign='center';
+            ctx.fillText(files[i].name.slice(0,18),x+cell/2,y+cell+16);
+          }
+          result.innerHTML='<div class="file-hint">'+files.length+' image(s) · grid preview (first '+rows+' rows)</div>';
+          c.className='util-preview';result.appendChild(c);
+        }catch(e){ result.innerHTML='<div class="file-hint">'+files.length+' image(s) will be arranged in a labelled grid.</div>'; }
+      })();
+    },
     process:async(files,get,panel)=>{
       const cols=Math.max(1,Math.min(8,Number(get('csCols'))||4)),cell=Math.max(64,Math.min(400,Number(get('csCell'))||220));
       const label=26,rows=Math.ceil(files.length/cols);

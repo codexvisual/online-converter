@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v65`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v66`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -183,6 +183,17 @@ Phase 7 is the current work.
 - **Resource cleanup**: PDF thumbnails, the page picker and the PDF→image preview now call `pdf.destroy()` after rendering, so browsing many PDF tools no longer piles up pdf.js workers.
 - **GIF conversion**: gifenc is now self-hosted (`gifenc.esm.js`), with the CDN copy kept only
   as a fallback; animated GIF creation works offline after the app shell is cached.
+
+## Phase 11 — utility tool polish
+
+- Shared utility shell: all utility tools now show a file count/total size, support adding more
+  files (with deduplication), have a Clear button, and drop a stale download when the selection
+  changes.
+- Image to Base64: shows the text size estimate and offers “Save as .txt”.
+- Metadata Viewer: added a “Copy summary” button.
+- Favicon Generator and Contact Sheet: added a live preview in the result area; the favicon
+  preview follows the chosen background colour.
+- Image Border: added a PNG/WebP output format option so transparency is preserved.
 
 ## Remaining risks
 

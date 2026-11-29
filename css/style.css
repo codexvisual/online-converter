@@ -807,6 +807,10 @@ html[data-theme="dark"] .to-top{box-shadow:0 10px 24px rgba(0,0,0,.6)}
 .image-options textarea{width:100%;min-height:90px;padding:10px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:13px;background:var(--card);color:var(--ink)}
 .stage-canvas{max-width:100%;display:block;border-radius:8px}
 .crop-result{display:block;max-width:100%;margin-top:6px;border:1px solid var(--border);border-radius:8px;background:#fff}
+.util-file-info{margin-top:12px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:10px}
+.util-clear{border:0;background:none;color:var(--red);font:inherit;font-weight:700;cursor:pointer;padding:2px 4px;border-radius:6px}
+.util-clear:hover{text-decoration:underline}
+.util-preview{max-width:100%;display:block;margin-top:10px;border:1px solid var(--border);border-radius:8px;background:#fff}
 .util-result{margin-top:14px}
 .util-result textarea{width:100%;resize:vertical;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font:12px/1.5 ui-monospace,Consolas,monospace;background:var(--card);color:var(--ink)}
 .util-stat{font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:600}
