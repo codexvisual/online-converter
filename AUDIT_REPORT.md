@@ -149,8 +149,9 @@ Phase 7 is the current work.
 - **Remove background / Upscale** use ONNX Runtime Web. The WASM backend needs `'wasm-unsafe-eval'` in CSP and ~11-21 MB of WASM assets on first use; if the model or backend fails, Remove background falls back to the local flood-fill method.
 - **Translate PDF** depends on a third-party translation endpoint and its CORS behaviour.
   Consent is enforced, but availability is outside our control.
-- **Offline** covers the app shell, UI and most libraries. First-run OCR language data and
-  ORT/WASM model files may still require a network connection.
+- **Offline** covers the app shell, UI and most libraries. OCR language data is fetched on
+  first use; ONNX models/WASM are self-hosted and cached after first use, so later offline runs
+  work.
 - **Complex script shaping**: Bengali conjuncts and Arabic ligatures are embedded with basic
   shaping. Automated extraction showed one stray control character in a Bengali word;
   visual correctness in a real PDF viewer still needs review.
@@ -275,3 +276,16 @@ Use `sample.pdf` + `sample.jpg` for every tool below unless another fixture is s
 - [ ] Encrypted PDF is refused with the Unlock PDF hint in every tool that accepts PDFs.
 - [ ] No file content appears in the browser console or network log (except Translate text
       after consent).
+
+
+### Added in Phase 7
+
+- [ ] Home → header **PDF tools** search: type `merge` → only matching tools remain; clear
+      restores all 66; a nonsense query shows “No matching tools”.
+- [ ] `/tools/` directory: all 66 cards show icon, name and description and open real clean-URL
+      tool pages (no 404).
+- [ ] Mobile 390 px: header menu, theme and apps buttons do not overlap; apps popup opens inside
+      the viewport and closes on Escape.
+- [ ] Remove background: upload a portrait → AI cutout runs automatically; switch Method to
+      **Magic wand**, click a background area → only that connected colour region disappears;
+      choose **Fast** for a plain-background photo. Output is a transparent PNG.

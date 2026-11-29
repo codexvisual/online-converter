@@ -10,7 +10,7 @@ Developed by [Filofa Technology](https://filofa.com).
 - **PDF**: merge, split, extract, remove, rotate, crop, organize, compress, repair, flatten, grayscale, add page numbers, header/footer, blank pages, resize pages, watermark and metadata.
 - **Convert**: PDF → Word, Excel, PowerPoint, JPG, HTML, text, CSV, Markdown; Word, Excel, PowerPoint, JPG/PNG, scan and HTML → PDF. "Prepare PDF for archiving" cleans and flattens a PDF; it is **not** certified PDF/A.
 - **Secure & intelligent**: protect, unlock, redact, sign, compare, OCR, summarize, fill forms and translate.
-- **Image tools**: compress, resize, crop, convert, edit, upscale, background removal, watermark, meme, rotate, blur regions, Base64, colour picker, metadata viewer, SVG optimizer, format detector, borders, favicons and contact sheets.
+- **Image tools**: compress, resize, crop, convert, edit, upscale, background removal (on-device AI cutout, click-to-erase magic wand and a plain-background mode), watermark, meme, rotate, blur regions, Base64, colour picker, metadata viewer, SVG optimizer, format detector, borders, favicons and contact sheets.
 - **Image Studio**: a canvas-first multi-image editor with non-destructive operations, undo/redo, before/after zoom, panels, batch export and project save.
 - **UX**: dark mode, installable PWA, offline shell, smart search (`Ctrl/Cmd + K`), recently used tools, keyboard navigation, breadcrumbs, progress and toast feedback.
 - **Accessibility & SEO**: keyboard-operable cards and dropzones, clear status announcements, clean URLs, per-tool metadata, JSON-LD and translated UI (English, Bangla, Spanish, Hindi, Arabic).
@@ -32,7 +32,7 @@ Your files are processed locally in your browser. They are never uploaded to our
 
 **Translate PDF is the one exception.** It extracts text in your browser and, only after you explicitly agree, sends that text to a third-party translation service (Google Translate or MyMemory). Your PDF file itself is never uploaded, and nothing is sent before consent. Translations are cached in `sessionStorage` only for the current tab session.
 
-OCR uses local worker scripts but may fetch language data on first use; ORT/WASM-based image upscaling may fetch model files. These requests fetch model/language data, not your documents.
+OCR uses local worker scripts but may fetch language data on first use. Image upscaling and background removal load their ONNX models and WASM runtime from `assets/vendor/` on first use; nothing is uploaded to a server.
 
 ## Local development
 
@@ -64,7 +64,8 @@ The service worker registers only over HTTPS or localhost. To test a fresh cache
 ## Deployment
 
 - **GitHub Pages**: push to `main` and serve from the repository root. `404.html` redirects unknown clean URLs into the SPA.
-- **cPanel**: upload the full folder contents to `public_html`.
+- **cPanel**: upload the full folder contents to `public_html`. If the host adds its own CSP
+  header, keep `wasm-unsafe-eval` in `script-src` so the ONNX Runtime WASM backend can start.
 
 ## Libraries
 
@@ -72,4 +73,4 @@ Self-hosted (with CDN + SRI fallback): pdf-lib, pdf.js, JSZip, FileSaver, docx, 
 
 ## License
 
-[MIT](LICENSE). Third-party libraries and fonts retain their own licenses in `assets/vendor/` and `assets/fonts/`.
+[MIT](LICENSE). Third-party libraries, the U²-Net-p background-removal model (Apache-2.0) and fonts retain their own licenses; see `assets/vendor/NOTICE.md` and `assets/fonts/`.
