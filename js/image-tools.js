@@ -249,12 +249,15 @@ async function processAll(files,get,cfg){
     let blob=await toBlob(cur,type,q);
     const targetKB=cfg.target?Number(cfg.target(get))||0:0;
     if(targetKB>0 && blob.size>targetKB*1024){
-      for(let a=0;a<6 && blob.size>targetKB*1024;a++){
+      /* PNG ignores the quality argument, so shrink dimensions instead of wasting quality steps */
+      const lossy=type!=='image/png';
+      for(let a=0;a<9 && blob.size>targetKB*1024;a++){
         if(cfg.ctl) cfg.ctl.check();
-        q=Math.max(0.30,q-0.12);
-        blob=await toBlob(cur,type,q);
-        if(a===2||a===4){
-          const next=canvas(Math.max(1,Math.round(cur.width*0.9)),Math.max(1,Math.round(cur.height*0.9)));
+        if(lossy && q>0.30){
+          q=Math.max(0.30,q-0.10);
+          blob=await toBlob(cur,type,q);
+        }else{
+          const next=canvas(Math.max(1,Math.round(cur.width*0.88)),Math.max(1,Math.round(cur.height*0.88)));
           next.getContext('2d').drawImage(cur,0,0,next.width,next.height);
           cur=next;
           blob=await toBlob(cur,type,q);
@@ -521,6 +524,13 @@ INITERS['image-resize']=function(panel){
     else if(p==='800'){panel.querySelector('#rsW').value=800;panel.querySelector('#rsH').value=1000;}
     else {panel.querySelector('#rsW').value=1920;panel.querySelector('#rsH').value=1080;}
   });
+  /* typing a pixel size should switch Mode to Pixels automatically, otherwise it is ignored */
+  const modeEl=panel.querySelector('#rsMode'), pctEl=panel.querySelector('#rsPct');
+  const wEl=panel.querySelector('#rsW'), hEl=panel.querySelector('#rsH');
+  const useMode=m=>{ if(modeEl&&modeEl.value!==m) modeEl.value=m; };
+  if(wEl) wEl.addEventListener('input',()=>useMode('px'));
+  if(hEl) hEl.addEventListener('input',()=>useMode('px'));
+  if(pctEl) pctEl.addEventListener('input',()=>useMode('pct'));
 };
 
 /* 3 — Crop IMAGE */
