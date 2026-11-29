@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v71`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v72`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -245,6 +245,19 @@ Phase 7 is the current work.
 
 All 10 requested conversion tools were checked at 390×844: no horizontal overflow, button and
 file input present, 0 console errors.
+
+## Phase 17 — batch / repair / summarize / text exports
+
+- **Batch process**: rotation and watermark fields now appear only for the operations that use
+  them, and a Clear all button drops the selection and any stale download.
+- **Repair PDF**: the render-scale field is hidden in structure-only mode, and rebuilt pages keep
+  the original page size instead of the scaled render size.
+- **Summarize PDF**: the preview label now states that extracted text is shown first and the
+  summary replaces it afterwards.
+- **PDF to HTML / Markdown**: scanned PDFs with no extractable text now get an explicit “use OCR”
+  error instead of an empty file.
+
+All four groups verified at 390×844 with 0 console errors.
 
 ## Remaining risks
 

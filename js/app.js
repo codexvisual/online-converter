@@ -1825,6 +1825,14 @@ INITERS.batch = function(panel){
     +'<div class="field"><label for="btText">Watermark text</label><input id="btText" value="CONFIDENTIAL" /></div>'
     +'<div class="field"><label for="btOut">Output</label><select id="btOut"><option value="zip">ZIP archive</option><option value="pdf">Single merged PDF</option></select></div>';
   panel.insertBefore(opts,panel.querySelector('.status'));
+  const opSel=panel.querySelector('#btOp');
+  const rotField=panel.querySelector('#btRot').closest('.field');
+  const textField=panel.querySelector('#btText').closest('.field');
+  function syncBatchFields(){
+    rotField.hidden=opSel.value!=='rotate';
+    textField.hidden=opSel.value!=='watermark';
+  }
+  opSel.addEventListener('change',syncBatchFields); syncBatchFields();
   const actions=document.createElement('div'); actions.className='actions';
   const btnEl=document.createElement('button'); btnEl.className='btn btn-primary'; btnEl.id='btRun'; btn=btnEl;
   updateLabel();
@@ -1881,8 +1889,12 @@ INITERS.batch = function(panel){
     finally{btn.disabled=false; showProgress(panel,false);}
       cancelBtn.disabled=true;
   });
+  const clearAll=document.createElement('button'); clearAll.className='btn btn-ghost'; clearAll.type='button';
+  clearAll.innerHTML='<i class="fa-solid fa-trash-can"></i> Clear all';
+  clearAll.addEventListener('click',()=>{ files=[]; rerender(); updateLabel(); clearDownload(panel); setStatus(panel,'Files cleared.','info'); });
   actions.appendChild(btn);
   actions.appendChild(cancelBtn);
+  actions.appendChild(clearAll);
   panel.insertBefore(actions,panel.querySelector('.status'));
 };
 
@@ -3214,6 +3226,7 @@ INITERS['pdf-to-html'] = function(panel){
         body += '<h2>Page '+i+'</h2><p>'+tc.items.map(it=>escapeHtml(it.str)).join(' ')+'</p>';
         setProgress(panel,i/pdf.numPages*100);
       }
+      if(!/<p>\S/.test(body)){ setStatus(panel,'No readable text found — use OCR PDF first for scanned files.','error'); return; }
       const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Converted</title></head><body>'+body+'</body></html>';
       offerDownload(panel, new Blob([html],{type:'text/html'}),'converted.html');
       setStatus(panel,'Converted!','success');
@@ -3858,6 +3871,9 @@ INITERS.repair = function(panel){
   opts.innerHTML='<div class="field"><label for="rpMode">Repair mode</label><select id="rpMode"><option value="auto">Auto (try all methods)</option><option value="structure">Structure only (fast)</option><option value="rebuild">Rebuild pages (aggressive)</option></select></div>'
     +'<div class="field"><label for="rpScale">Render scale for rebuild</label><select id="rpScale"><option value="1.2">1.2×</option><option value="1.5" selected>1.5×</option><option value="2">2×</option></select></div>';
   panel.insertBefore(opts,panel.querySelector('.status'));
+  const rpMode=panel.querySelector('#rpMode'), rpScaleField=panel.querySelector('#rpScale').closest('.field');
+  function syncRepairFields(){ rpScaleField.hidden=rpMode.value==='structure'; }
+  rpMode.addEventListener('change',syncRepairFields); syncRepairFields();
   const report=document.createElement('div'); report.className='compare-summary'; report.hidden=true;
   panel.insertBefore(report,panel.querySelector('.status'));
 
@@ -3870,13 +3886,14 @@ INITERS.repair = function(panel){
     for(let n=1;n<=pdf.numPages;n++){
       try{
         const page=await pdf.getPage(n);
+        const base=page.getViewport({scale:1});
         const vp=safeViewport(page,scale);
         canvas.width=vp.width; canvas.height=vp.height;
         await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
         const blob=await new Promise(res=>canvas.toBlob(res,'image/jpeg',0.85));
         const img=await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-        const p=out.addPage([vp.width,vp.height]);
-        p.drawImage(img,{x:0,y:0,width:vp.width,height:vp.height});
+        const p=out.addPage([base.width,base.height]);
+        p.drawImage(img,{x:0,y:0,width:base.width,height:base.height});
         saved++;
       }catch(e){ /* skip unreadable page */ }
       setProgress(panel,n/pdf.numPages*100);
@@ -4201,6 +4218,10 @@ INITERS['pdf-to-markdown'] = function(panel){
         out.push('## Page '+n+'\n\n'+md);
         setProgress(panel,n/pdf.numPages*100);
       }
+      if(!out.some(s=>s.replace(/##\s+Page\s+\d+/g,'').trim())){
+        setStatus(panel,'No readable text found — use OCR PDF first for scanned files.','error');
+        return;
+      }
       offerDownload(panel,new Blob([out.join('\n\n---\n\n')],{type:'text/markdown'}),'converted.md');
       setStatus(panel,'Converted to Markdown!','success');
     }catch(e){friendlyError(panel,e);}
@@ -4223,7 +4244,7 @@ INITERS.summarize = function(panel){
     +'<div class="field"><label for="sumFmt">Output</label><select id="sumFmt"><option value="txt">Text (.txt)</option><option value="md">Markdown (.md)</option></select></div>';
   panel.insertBefore(opts,panel.querySelector('.status'));
   const prev=document.createElement('div'); prev.className='translate-preview'; prev.hidden=true;
-  prev.innerHTML='<label style="font-size:13px;font-weight:700">Summary preview</label><textarea id="sumPreview" rows="9" readonly placeholder="Your summary will appear here..."></textarea>';
+  prev.innerHTML='<label style="font-size:13px;font-weight:700">Preview <small style="color:var(--muted);font-weight:400">— extracted text first, then the summary</small></label><textarea id="sumPreview" rows="9" readonly placeholder="Extracted text will appear here..."></textarea>';
   panel.insertBefore(prev,panel.querySelector('.status'));
 
   async function extract(){
