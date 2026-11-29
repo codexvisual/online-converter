@@ -1,5 +1,5 @@
 /* Online Converter — service worker (offline-first, caches libraries too) */
-const CACHE = 'oc-shell-v64';
+const CACHE = 'oc-shell-v65';
 const CORE = [
   './', './index.html', './404.html', './sitemap.xml', './manifest.json',
   './css/style.css', './css/studio.css',
@@ -15,7 +15,7 @@ const CORE = [
   './assets/vendor/pptxgen.bundle.js', './assets/vendor/mammoth.browser.min.js', './assets/vendor/html2pdf.bundle.min.js',
   './assets/vendor/tesseract.min.js', './assets/vendor/ort.all.min.js', './assets/vendor/heic2any.min.js',
   './assets/vendor/UTIF.js', './assets/vendor/psd.index.js', './assets/vendor/purify.min.js',
-  './assets/vendor/regenerator-runtime.js', './assets/vendor/fontkit.umd.min.js'
+  './assets/vendor/regenerator-runtime.js', './assets/vendor/fontkit.umd.min.js', './assets/vendor/gifenc.esm.js'
 ];
 
 self.addEventListener('install', (event) => {

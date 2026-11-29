@@ -26,6 +26,9 @@ super-resolution model exported to ONNX.
 
 It is used only by the Upscale Image tool, locally in the browser.
 
+`gifenc.esm.js` is gifenc 1.0.3 (https://github.com/mattdesl/gifenc, MIT license),
+used by Convert from JPG → Animated GIF. The CDN copy is only a fallback.
+
 `ort.all.min.js`, `ort-wasm-simd-threaded.{mjs,wasm}` and
 `ort-wasm-simd-threaded.jsep.{mjs,wasm}` are ONNX Runtime Web 1.19.0
 (https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.0/dist/, MIT license), used by

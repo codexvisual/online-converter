@@ -718,7 +718,13 @@ INITERS['image-to-jpg']=function(panel){
 
 /* 5 — Convert from JPG */
 let gifencModule=null;
-async function getGifenc(){ if(!gifencModule) gifencModule=await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js'); return gifencModule; }
+async function getGifenc(){
+  if(!gifencModule){
+    try{ gifencModule=await import((window.__BASE_PATH__||'')+'assets/vendor/gifenc.esm.js'); }
+    catch(e){ gifencModule=await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js'); }
+  }
+  return gifencModule;
+}
 INITERS['jpg-to-image']=function(panel){
   const render=(ctx,w,h,im)=>{ctx.clearRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(im,0,0,w,h);};
   imageTool(panel,{button:'Convert images',zipName:'converted_images',render,

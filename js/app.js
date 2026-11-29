@@ -613,12 +613,14 @@ async function thumbUrl(f){
       else if(kind==='pdf'){
         const bytes=new Uint8Array(await f.arrayBuffer());
         const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
-        const page=await pdf.getPage(1);
-        const vp=page.getViewport({scale:0.35});
-        const canvas=document.createElement('canvas');
-        canvas.width=vp.width; canvas.height=vp.height;
-        await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
-        url=canvas.toDataURL('image/jpeg',0.7);
+        try{
+          const page=await pdf.getPage(1);
+          const vp=page.getViewport({scale:0.35});
+          const canvas=document.createElement('canvas');
+          canvas.width=vp.width; canvas.height=vp.height;
+          await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+          url=canvas.toDataURL('image/jpeg',0.7);
+        }finally{ try{ await pdf.destroy(); }catch(e){} }
       }
     }catch(e){ url=null; }
     return url;
@@ -1699,6 +1701,7 @@ function buildPagePicker(panel,file,inputId){
         hint.textContent='Showing the first '+limit+' pages. Use the range field for later pages.';
         host.appendChild(hint);
       }
+      try{ await pdf.destroy(); }catch(e){}
     }catch(e){
       const hint=document.createElement('div'); hint.className='file-hint';
       hint.textContent='Page previews unavailable: '+e.message; host.appendChild(hint);
@@ -1912,7 +1915,7 @@ INITERS.rotate = function(panel){
       <button type="button" data-rot="180">180°</button>
       <button type="button" data-rot="reset"><i class="fa-solid fa-rotate-left"></i> Reset</button>
     </div>
-    <p class="rotate-tip">Drag the round handle to rotate freely · Click the page for a quick 90° turn</p>`;
+    <p class="rotate-tip">Starts at 90° · drag the round handle to rotate freely · click the page for a quick 90° turn</p>`;
   panel.insertBefore(studio,panel.querySelector('.status'));
 
   const rotPage=studio.querySelector('#rotPage');
@@ -1959,7 +1962,7 @@ INITERS.rotate = function(panel){
     renderFileList(list,files,rerender);
     studio.hidden=files.length===0;
     if(files.length){
-      rotation=0; applyRotation();
+      rotation=90; applyRotation();
       thumbUrl(files[0]).then(u=>{ if(u && rotImg.isConnected) rotImg.src=u; });
     }
   }
@@ -2541,9 +2544,12 @@ studio.querySelector('#sigRedo').addEventListener('click',()=>{ if(sh<sigHistory
 INITERS['pdf-to-jpg'] = function(panel){
   let files=[];
   const list=document.createElement('div'); list.className='file-list';
+  const preview=document.createElement('div'); preview.className='jpg-preview'; preview.hidden=true;
+  preview.innerHTML='<div class="jpg-preview-head"><strong>Output preview</strong><span class="jpg-preview-info"></span></div><img alt="First page preview" />';
   createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();}});
   panel.insertBefore(list,panel.querySelector('.status'));
-  function rerender(){ renderFileList(list,files,rerender); }
+  panel.insertBefore(preview,panel.querySelector('.status'));
+  function rerender(){ renderFileList(list,files,rerender); renderPreview(); }
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
@@ -2552,6 +2558,32 @@ INITERS['pdf-to-jpg'] = function(panel){
     <div class="field"><label for="jpgScale">Scale (DPI)</label><select id="jpgScale"><option value="1">1x (72 dpi)</option><option value="1.5">1.5x</option><option value="2" selected>2x (144 dpi)</option><option value="3">3x (216 dpi)</option><option value="4">4x (288 dpi)</option></select></div>
     <div class="field"><label for="jpgPages">Pages (blank = all)</label><input id="jpgPages" placeholder="1,3,5-7" /></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
+  let previewSeq=0, previewTimer=0;
+  async function renderPreview(){
+    if(!files.length){ preview.hidden=true; return; }
+    const my=++previewSeq;
+    try{
+      const fmt=panel.querySelector('#jpgFmt').value;
+      const q=parseFloat(panel.querySelector('#jpgQ').value)||0.92;
+      const scale=parseFloat(panel.querySelector('#jpgScale').value)||2;
+      const raw=panel.querySelector('#jpgPages').value.trim();
+      const bytes=new Uint8Array(await files[0].arrayBuffer());
+      const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
+      const targets=raw?parseRanges(raw,pdf.numPages).flat().map(n=>n-1):[0];
+      const i=Math.max(0,Math.min(pdf.numPages-1,targets[0]||0));
+      const page=await pdf.getPage(i+1), vp=safeViewport(page,scale);
+      const cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
+      await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+      const blob=await new Promise(res=>cv.toBlob(res,fmt==='png'?'image/png':'image/jpeg',fmt==='png'?undefined:q));
+      try{ await pdf.destroy(); }catch(e){}
+      if(my!==previewSeq) return;
+      const img=preview.querySelector('img');
+      if(img._url) URL.revokeObjectURL(img._url);
+      img._url=URL.createObjectURL(blob); img.src=img._url;
+      preview.querySelector('.jpg-preview-info').textContent='page '+(i+1)+' · '+cv.width+' × '+cv.height+' · ~'+formatBytes(blob.size);
+      preview.hidden=false;
+    }catch(e){ if(my===previewSeq) preview.hidden=true; }
+  }
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-image"></i> Convert to JPG';
   btn.addEventListener('click', async()=>{
@@ -2581,7 +2613,7 @@ INITERS['pdf-to-jpg'] = function(panel){
         else zip.file(`page_${i+1}.${ext}`,blob);
         setProgress(panel,(k+1)/targets.length*100);
       }
-      if(singleBlob) offerDownload(panel, singleBlob,`page_1.${ext}`);
+      if(singleBlob) offerDownload(panel, singleBlob,`page_${targets[0]+1}.${ext}`);
       else { const b=await zip.generateAsync({type:'blob'}); offerDownload(panel, b,'pdf_pages.zip'); }
       setStatus(panel,'Converted!','success');
     }catch(e){friendlyError(panel,e);}
@@ -2589,6 +2621,17 @@ INITERS['pdf-to-jpg'] = function(panel){
   });
   actions.appendChild(btn);
   panel.insertBefore(actions,panel.querySelector('.status'));
+  const fmtSel=panel.querySelector('#jpgFmt'), qField=panel.querySelector('#jpgQ').closest('.field');
+  function syncFmt(){
+    const png=fmtSel.value==='png';
+    qField.hidden=png;
+    btn.innerHTML='<i class="fa-solid fa-image"></i> '+(png?'Convert to PNG':'Convert to JPG');
+    renderPreview();
+  }
+  fmtSel.addEventListener('change',syncFmt);
+  panel.addEventListener('input',e=>{ if(e.target.closest('.options')){ clearTimeout(previewTimer); previewTimer=setTimeout(renderPreview,300); } });
+  panel.addEventListener('change',e=>{ if(e.target.closest('.options')) renderPreview(); });
+  syncFmt();
 };
 
 /* Decode an image with EXIF orientation and normalise it to PNG/JPEG bytes for pdf-lib. */

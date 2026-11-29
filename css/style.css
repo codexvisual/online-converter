@@ -795,6 +795,9 @@ html[data-theme="dark"] .to-top{box-shadow:0 10px 24px rgba(0,0,0,.6)}
 .page-card:hover{border-color:var(--border)}
 .page-card.sel{border-color:var(--red);background:rgba(229,50,45,.07)}
 .page-card.sel i{display:block}
+.jpg-preview{margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.jpg-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.jpg-preview img{max-width:100%;max-height:320px;display:block;margin:10px auto 0;border:1px solid var(--border);border-radius:8px;background:#fff}
 .advanced{grid-column:1/-1;border-top:1px dashed var(--border);padding-top:10px}
 .advanced summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);padding:4px 0}
 .advanced .options{margin-top:8px}

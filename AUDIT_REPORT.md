@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v64`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v65`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -172,6 +172,17 @@ Phase 7 is the current work.
   instead of the options), added a Copy button for the sampled hex value.
 - **SVG Optimizer**: the minifier no longer collapses whitespace inside text nodes, the hint
   now describes what it actually removes, and a before/after size table is shown.
+
+## Phase 10 — PDF/GIF usability pass
+
+- **Rotate PDF**: a PDF now opens with a visible 90° rotation in the preview, so the action
+  button works immediately instead of failing with “choose an angle first”.
+- **PDF to JPG/PNG**: added an output preview with page number, pixel dimensions and estimated
+  size; the quality field is hidden in PNG mode and the button label follows the chosen format.
+  A single-page export is named after the actual page (e.g. `page_2.png`).
+- **Resource cleanup**: PDF thumbnails, the page picker and the PDF→image preview now call `pdf.destroy()` after rendering, so browsing many PDF tools no longer piles up pdf.js workers.
+- **GIF conversion**: gifenc is now self-hosted (`gifenc.esm.js`), with the CDN copy kept only
+  as a fallback; animated GIF creation works offline after the app shell is cached.
 
 ## Remaining risks
 
