@@ -20,114 +20,118 @@
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-<header class="header"><div class="container"><a class="brand" href="./"><img src="assets/logo-small.png" alt="Online Converter" class="brand-logo"/></a></div></header>
+<header class="header static-nav"><div class="nav-wrap container">
+  <a class="brand" href="./"><img src="assets/logo-small.png" alt="Online Converter" class="brand-logo"/></a>
+  <div class="menu"><ul class="menu-main"><li><a class="nav-link nav-link--direct" href="tools/merge/">Merge PDF</a></li><li><a class="nav-link nav-link--direct" href="tools/split/">Split PDF</a></li><li><a class="nav-link nav-link--direct" href="tools/compress/">Compress PDF</a></li><li><a class="nav-link nav-link--direct" href="tools/image-resize/">Image Resize</a></li><li><a class="nav-link nav-link--direct nav-link--optional" href="tools/" aria-current="page">All Tools</a></li><li><a class="nav-link nav-link--direct nav-link--optional" href="features/">Features</a></li><li><a class="nav-link nav-link--direct nav-link--optional" href="pricing/">Pricing</a></li></ul></div>
+  <div class="nav-actions"><a class="btn-sm" href="studio/">Open Image Studio</a></div>
+</div></header>
 <main id="app" class="container" style="padding:28px 20px;max-width:1100px">
 <h1>All Tools</h1>
 <p class="seo-lead">66 free tools for PDFs and images. Every tool runs entirely in your browser — your files are never uploaded, stored or shared.</p>
-<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">Organize PDF <span style="font-weight:400;color:var(--muted);font-size:13px">(8)</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    <a class="card" style="padding:10px 12px;font-size:14px" href="merge/">Merge PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="split/">Split PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="scan-to-pdf/">Scan to PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="organize/">Organize PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="add-blank/">Add blank pages</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="remove-blank/">Remove blank pages</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="remove-pages/">Remove pages</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="extract-pages/">Extract pages</a>
+<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>Organize PDF</h2><span class="tool-dir-count">8 tools</span></div>
+  <div class="tool-dir-grid">
+    <a class="tool-dir-card" data-cat="0" href="tools/merge/"><span class="tool-dir-icon"><i class="fa-solid fa-object-group" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Merge PDF</strong><small>Combine PDF, JPG and PNG files in the order you want.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="0" href="tools/split/"><span class="tool-dir-icon"><i class="fa-solid fa-scissors" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Split PDF</strong><small>Separate one page or a whole set for easy conversion.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="0" href="tools/scan-to-pdf/"><span class="tool-dir-icon"><i class="fa-solid fa-camera" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Scan to PDF</strong><small>Capture scans and save as PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="0" href="tools/organize/"><span class="tool-dir-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Organize PDF</strong><small>Sort, delete and rotate pages.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="0" href="tools/add-blank/"><span class="tool-dir-icon"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Add blank pages</strong><small>Insert blank pages into a PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="0" href="tools/remove-blank/"><span class="tool-dir-icon"><i class="fa-solid fa-file-circle-minus" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Remove blank pages</strong><small>Detect and delete blank pages automatically.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="0" href="tools/remove-pages/"><span class="tool-dir-icon"><i class="fa-solid fa-file-circle-minus" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Remove pages</strong><small>Delete selected pages from a PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="0" href="tools/extract-pages/"><span class="tool-dir-icon"><i class="fa-solid fa-file-export" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Extract pages</strong><small>Save selected pages as a new PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
   </div>
 </section>
-<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">Optimize PDF <span style="font-weight:400;color:var(--muted);font-size:13px">(4)</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    <a class="card" style="padding:10px 12px;font-size:14px" href="compress/">Compress PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="batch/">Batch process</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="repair/">Repair PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="ocr/">OCR PDF</a>
+<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>Optimize PDF</h2><span class="tool-dir-count">4 tools</span></div>
+  <div class="tool-dir-grid">
+    <a class="tool-dir-card" data-cat="1" href="tools/compress/"><span class="tool-dir-icon"><i class="fa-solid fa-compress" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Compress PDF</strong><small>Reduce file size while optimizing for maximal quality.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="1" href="tools/batch/"><span class="tool-dir-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Batch process</strong><small>Compress, rotate or watermark many PDFs at once.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="1" href="tools/repair/"><span class="tool-dir-icon"><i class="fa-solid fa-wrench" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Repair PDF</strong><small>Recover data from damaged PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="1" href="tools/ocr/"><span class="tool-dir-icon"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>OCR PDF</strong><small>Make scanned PDFs searchable with OCR.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
   </div>
 </section>
-<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">Convert from PDF <span style="font-weight:400;color:var(--muted);font-size:13px">(8)</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-word/">PDF to Word</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-excel/">PDF to Excel</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-ppt/">PDF to PowerPoint</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-jpg/">PDF to JPG</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-pdfa/">Prepare PDF for archiving</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-html/">PDF to HTML</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-text/">PDF to Text</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-csv/">PDF to CSV</a>
+<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>Convert from PDF</h2><span class="tool-dir-count">8 tools</span></div>
+  <div class="tool-dir-grid">
+    <a class="tool-dir-card" data-cat="2" href="tools/pdf-to-word/"><span class="tool-dir-icon"><i class="fa-solid fa-file-word" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to Word</strong><small>Convert PDFs to editable DOCX documents.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="2" href="tools/pdf-to-excel/"><span class="tool-dir-icon"><i class="fa-solid fa-file-excel" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to Excel</strong><small>Convert PDFs to XLSX spreadsheets.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="2" href="tools/pdf-to-ppt/"><span class="tool-dir-icon"><i class="fa-solid fa-file-powerpoint" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to PowerPoint</strong><small>Convert PDFs to PPTX slides.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="2" href="tools/pdf-to-jpg/"><span class="tool-dir-icon"><i class="fa-solid fa-image" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to JPG</strong><small>Convert each PDF page to a JPG image.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="2" href="tools/pdf-to-pdfa/"><span class="tool-dir-icon"><i class="fa-solid fa-file-shield" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Prepare PDF for archiving</strong><small>Convert PDF to PDF/A for long-term archiving.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="2" href="tools/pdf-to-html/"><span class="tool-dir-icon"><i class="fa-solid fa-code" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to HTML</strong><small>Convert PDFs to web pages.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="2" href="tools/pdf-to-text/"><span class="tool-dir-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to Text</strong><small>Extract all text from a PDF as a TXT file.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="2" href="tools/pdf-to-csv/"><span class="tool-dir-icon"><i class="fa-solid fa-file-csv" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to CSV</strong><small>Extract text into a CSV spreadsheet.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
   </div>
 </section>
-<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">Convert to PDF <span style="font-weight:400;color:var(--muted);font-size:13px">(5)</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    <a class="card" style="padding:10px 12px;font-size:14px" href="word-to-pdf/">Word to PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="excel-to-pdf/">Excel to PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="ppt-to-pdf/">PowerPoint to PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="jpg-to-pdf/">JPG to PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="html-to-pdf/">HTML to PDF</a>
+<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>Convert to PDF</h2><span class="tool-dir-count">5 tools</span></div>
+  <div class="tool-dir-grid">
+    <a class="tool-dir-card" data-cat="3" href="tools/word-to-pdf/"><span class="tool-dir-icon"><i class="fa-solid fa-file-word" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Word to PDF</strong><small>Convert DOCX documents to PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="3" href="tools/excel-to-pdf/"><span class="tool-dir-icon"><i class="fa-solid fa-file-excel" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Excel to PDF</strong><small>Convert XLSX spreadsheets to PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="3" href="tools/ppt-to-pdf/"><span class="tool-dir-icon"><i class="fa-solid fa-file-powerpoint" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PowerPoint to PDF</strong><small>Convert PPTX slides to PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="3" href="tools/jpg-to-pdf/"><span class="tool-dir-icon"><i class="fa-solid fa-image" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>JPG to PDF</strong><small>Convert images to PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="3" href="tools/html-to-pdf/"><span class="tool-dir-icon"><i class="fa-solid fa-code" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>HTML to PDF</strong><small>Convert web pages to PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
   </div>
 </section>
-<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">Edit PDF <span style="font-weight:400;color:var(--muted);font-size:13px">(11)</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    <a class="card" style="padding:10px 12px;font-size:14px" href="edit/">Edit PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="rotate/">Rotate PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="page-numbers/">Page numbers</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="watermark/">Watermark</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="crop/">Crop PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="metadata/">PDF Metadata</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="flatten/">Flatten PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="grayscale/">PDF to Grayscale</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="resize-pages/">Resize pages</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="header-footer/">Header &amp; footer</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-forms/">PDF Forms</a>
+<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>Edit PDF</h2><span class="tool-dir-count">11 tools</span></div>
+  <div class="tool-dir-grid">
+    <a class="tool-dir-card" data-cat="4" href="tools/edit/"><span class="tool-dir-icon"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Edit PDF</strong><small>Add text, images and shapes to your PDF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/rotate/"><span class="tool-dir-icon"><i class="fa-solid fa-rotate" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Rotate PDF</strong><small>Rotate PDF pages.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/page-numbers/"><span class="tool-dir-icon"><i class="fa-solid fa-list-ol" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Page numbers</strong><small>Add page numbers to PDFs.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/watermark/"><span class="tool-dir-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Watermark</strong><small>Stamp text or image over PDF pages.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/crop/"><span class="tool-dir-icon"><i class="fa-solid fa-crop" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Crop PDF</strong><small>Crop PDF pages.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/metadata/"><span class="tool-dir-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF Metadata</strong><small>View and edit PDF title, author, subject and keywords.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/flatten/"><span class="tool-dir-icon"><i class="fa-solid fa-clone" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Flatten PDF</strong><small>Flatten form fields and annotations into the page.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/grayscale/"><span class="tool-dir-icon"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to Grayscale</strong><small>Convert a PDF to grayscale (black &amp; white).</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/resize-pages/"><span class="tool-dir-icon"><i class="fa-solid fa-expand" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Resize pages</strong><small>Resize all pages to A4, Letter, Legal or A3.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/header-footer/"><span class="tool-dir-icon"><i class="fa-solid fa-align-center" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Header &amp; footer</strong><small>Add header and footer text to every page.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="4" href="tools/pdf-forms/"><span class="tool-dir-icon"><i class="fa-solid fa-square-check" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF Forms</strong><small>Fill and save editable PDF form fields.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
   </div>
 </section>
-<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">PDF Security <span style="font-weight:400;color:var(--muted);font-size:13px">(5)</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    <a class="card" style="padding:10px 12px;font-size:14px" href="sign/">Sign PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="unlock/">Unlock PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="protect/">Protect PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="compare/">Compare PDF</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="redact/">Redact PDF</a>
+<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>PDF Security</h2><span class="tool-dir-count">5 tools</span></div>
+  <div class="tool-dir-grid">
+    <a class="tool-dir-card" data-cat="5" href="tools/sign/"><span class="tool-dir-icon"><i class="fa-solid fa-signature" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Sign PDF</strong><small>Sign PDF documents.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="5" href="tools/unlock/"><span class="tool-dir-icon"><i class="fa-solid fa-lock-open" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Unlock PDF</strong><small>Remove PDF password.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="5" href="tools/protect/"><span class="tool-dir-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Protect PDF</strong><small>Encrypt PDF with a password.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="5" href="tools/compare/"><span class="tool-dir-icon"><i class="fa-solid fa-code-compare" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Compare PDF</strong><small>Show differences between two PDFs.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="5" href="tools/redact/"><span class="tool-dir-icon"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Redact PDF</strong><small>Permanently hide sensitive content in PDFs.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
   </div>
 </section>
-<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">PDF Intelligence <span style="font-weight:400;color:var(--muted);font-size:13px">(3)</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    <a class="card" style="padding:10px 12px;font-size:14px" href="summarize/">PDF Summarize</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="translate/">Translate PDF <span class="online-badge">Online service</span></a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="pdf-to-markdown/">PDF to Markdown</a>
+<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>PDF Intelligence</h2><span class="tool-dir-count">3 tools</span></div>
+  <div class="tool-dir-grid">
+    <a class="tool-dir-card" data-cat="6" href="tools/summarize/"><span class="tool-dir-icon"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF Summarize</strong><small>Get a quick summary of a PDF document.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="6" href="tools/translate/"><span class="tool-dir-icon"><i class="fa-solid fa-language" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Translate PDF <span class="online-badge">Online service</span></strong><small>Translate PDF text into another language.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="6" href="tools/pdf-to-markdown/"><span class="tool-dir-icon"><i class="fa-solid fa-file-code" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>PDF to Markdown</strong><small>Convert PDF text to clean Markdown.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
   </div>
 </section>
-<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">Image Tools <span style="font-weight:400;color:var(--muted);font-size:13px">(22)</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-compress/">Compress IMAGE</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-resize/">Resizer</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-crop/">Crop IMAGE</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-to-jpg/">Convert to JPG</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="jpg-to-image/">Convert from JPG</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="photo-editor/">Photo editor</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-upscale/">Upscale Image</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="remove-bg/">Remove background</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-watermark/">Watermark IMAGE</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="meme-generator/">Meme generator</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-rotate/">Rotate IMAGE</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="html-to-image/">HTML to IMAGE</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="blur-face/">Blur face</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-base64/">Image to Base64</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="base64-image/">Base64 to Image</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-color-picker/">Image Color Picker</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-metadata/">Metadata Viewer</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="svg-optimizer/">SVG Optimizer</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-format-detector/">Format Detector</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-border/">Image Border</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-favicon/">Favicon Generator</a>
-    <a class="card" style="padding:10px 12px;font-size:14px" href="image-contact-sheet/">Contact Sheet</a>
+<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>Image Tools</h2><span class="tool-dir-count">22 tools</span></div>
+  <div class="tool-dir-grid">
+    <a class="tool-dir-card" data-cat="7" href="tools/image-compress/"><span class="tool-dir-icon"><i class="fa-solid fa-compress" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Compress IMAGE</strong><small>Compress JPG, PNG, SVG and GIF images while saving space and maintaining quality.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-resize/"><span class="tool-dir-icon"><i class="fa-solid fa-expand" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Resizer</strong><small>Define dimensions by percent or pixel and resize your images.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-crop/"><span class="tool-dir-icon"><i class="fa-solid fa-crop" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Crop IMAGE</strong><small>Crop images with a visual rectangle editor or exact pixels.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-to-jpg/"><span class="tool-dir-icon"><i class="fa-solid fa-file-image" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Convert to JPG</strong><small>Turn PNG, GIF, TIF, PSD, SVG, WEBP, HEIC and RAW images into JPG.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/jpg-to-image/"><span class="tool-dir-icon"><i class="fa-solid fa-images" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Convert from JPG</strong><small>Turn JPG images into PNG or animated GIF.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/photo-editor/"><span class="tool-dir-icon"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Photo editor</strong><small>Spice up pictures with filters, text, frames and stickers.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-upscale/"><span class="tool-dir-icon"><i class="fa-solid fa-maximize" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Upscale Image</strong><small>Enlarge images with high-quality resampling while keeping detail.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/remove-bg/"><span class="tool-dir-icon"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Remove background</strong><small>Remove plain image backgrounds instantly and save a transparent PNG.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-watermark/"><span class="tool-dir-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Watermark IMAGE</strong><small>Stamp text or an image over your pictures with custom opacity and position.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/meme-generator/"><span class="tool-dir-icon"><i class="fa-solid fa-face-laugh" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Meme generator</strong><small>Caption meme images or your own pictures in seconds.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-rotate/"><span class="tool-dir-icon"><i class="fa-solid fa-rotate" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Rotate IMAGE</strong><small>Rotate many images at once by 90, 180 or 270 degrees.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/html-to-image/"><span class="tool-dir-icon"><i class="fa-solid fa-code" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>HTML to IMAGE</strong><small>Convert HTML snippets into JPG, PNG or SVG images.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/blur-face/"><span class="tool-dir-icon"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Blur face</strong><small>Blur faces, licence plates or any selected region to hide private information.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-base64/"><span class="tool-dir-icon"><i class="fa-solid fa-code" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Image to Base64</strong><small>Convert any image into a Base64 data URL and copy it instantly.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/base64-image/"><span class="tool-dir-icon"><i class="fa-solid fa-file-image" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Base64 to Image</strong><small>Turn Base64 data back into a downloadable image file.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-color-picker/"><span class="tool-dir-icon"><i class="fa-solid fa-palette" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Image Color Picker</strong><small>Pick exact colours from an image and sample its dominant palette.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-metadata/"><span class="tool-dir-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Metadata Viewer</strong><small>Inspect image details and strip embedded EXIF metadata.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/svg-optimizer/"><span class="tool-dir-icon"><i class="fa-solid fa-file-code" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>SVG Optimizer</strong><small>Minify SVG files by removing comments, metadata and redundant whitespace.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-format-detector/"><span class="tool-dir-icon"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Format Detector</strong><small>Detect real image formats from file signatures, not extensions.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-border/"><span class="tool-dir-icon"><i class="fa-solid fa-square" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Image Border</strong><small>Add frames, padding and rounded corners with a live preview.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-favicon/"><span class="tool-dir-icon"><i class="fa-solid fa-icons" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Favicon Generator</strong><small>Create a full set of favicon PNG sizes from any image.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
+    <a class="tool-dir-card" data-cat="7" href="tools/image-contact-sheet/"><span class="tool-dir-icon"><i class="fa-solid fa-table-cells" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>Contact Sheet</strong><small>Arrange many images into a labelled contact sheet.</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>
   </div>
 </section>
 <p><a href="./">← Back to home</a></p>

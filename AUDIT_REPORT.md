@@ -1,14 +1,14 @@
 # Audit Report — Online Converter
 
 Repository: `https://codexvisual.github.io/online-converter/`
-Last reviewed: 2026-11-29 · Latest local commit: Phase 6 (cleanup & performance)
+Last reviewed: 2026-11-29 — Latest local commit: Phase 7 (design & UX polish)
 
 ## Scope
 
-Six phases of hardening a static, client-side PDF/image toolkit: privacy, security,
-functional correctness, Unicode fonts, routing/SEO/accessibility, and cleanup/performance.
-All changes are vanilla JS with no framework or build step. Phases 1–5 were committed
-locally; Phase 6 is the current work. **Nothing was pushed before this report was written.**
+Seven phases of hardening a static, client-side PDF/image toolkit: privacy, security,
+functional correctness, Unicode fonts, routing/SEO/accessibility, cleanup/performance and design/UX.
+All changes are vanilla JS with no framework or build step. Phases 1-6 were committed and pushed;
+Phase 7 is the current work.
 
 ---
 
@@ -83,7 +83,7 @@ locally; Phase 6 is the current work. **Nothing was pushed before this report wa
 - Tool names/descriptions for all 66 tools and 67 static status messages localized through
   `t()`/i18n.js for English and Bangla.
 
-### Phase 6 — Cleanup and performance (current)
+### Phase 6 — Cleanup and performance
 - Removed the four heavy `async` script tags from the home page. `PDFLib`, `pdfjsLib`,
   `JSZip` and `saveAs` are now in `LIB_URLS`/`LIB_SRI` and load via `ensureLib()` — none are
   requested on the home page.
@@ -100,6 +100,27 @@ locally; Phase 6 is the current work. **Nothing was pushed before this report wa
   a lychee HTML link checker.
 - `build.js` now reads its SEO config from `seo/tools-config.json` inside the repo instead of
   an absolute temp path, so `node build.js` works on any machine.
+
+### Phase 7 — Design and UX polish
+- All Tools directory rebuilt: every card now has a real icon, name and one-line description;
+  links point to `tools/<slug>/` so all 66 cards resolve to real clean-URL pages instead of 404.
+- A shared, CSS-only static header (brand, primary links, Studio CTA) and consistent footer
+  were added to the 66 generated tool pages and the 11 hand-written info pages; the duplicate
+  breadcrumb on generated tool pages was removed.
+- Mobile header fixed: the collapsed apps menu no longer occupies flex width, so the menu
+  button, theme toggle and apps button no longer overlap at 390 px. The apps popup now opens
+  as a 340 px panel inside the viewport and is hidden from tab order when closed.
+- Five icon names absent from the self-hosted Font Awesome subset were replaced with
+  available equivalents (search result arrow, Export JSON, Browse all tools, Studio Grid,
+  Toggle tools/properties); no blank icon buttons remain.
+- Hero description no longer repeats the H1 (English and Bangla); the Studio CTA subtext is
+  hidden on small screens so the label does not wrap awkwardly.
+- Back-to-top button got its missing base CSS (40×40, visible, correctly positioned).
+- Tool route and clean-URL helpers now ignore query strings in the hash, so shared links such
+  as `#/tool/image-resize?t=...` still render the correct tool and canonical URL.
+- Removed a duplicate `features` key in `INFO` (dead code shadowed by the later definition).
+- `sw.js` cache bumped to `oc-shell-v58`; viewport, a11y and console audits show no duplicate
+  IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
 

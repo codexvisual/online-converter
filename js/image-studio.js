@@ -293,12 +293,12 @@ function render(root,initialId){
       <button class="pro-btn pro-hide-sm" data-act="actual" title="Actual pixels"><i class="fa-solid fa-1"></i></button>
       <span class="pro-sep"></span>
       <button class="pro-btn" data-act="compare" title="Before / after"><i class="fa-solid fa-code-compare"></i></button>
-      <button class="pro-btn pro-hide-sm" data-act="grid" title="Grid"><i class="fa-solid fa-grid-2"></i></button>
+      <button class="pro-btn pro-hide-sm" data-act="grid" title="Grid"><i class="fa-solid fa-table-cells-large"></i></button>
       <button class="pro-btn pro-hide-sm" data-act="guides" title="Smart guides"><i class="fa-solid fa-ruler-combined"></i></button>
       <button class="pro-btn" data-act="reset" title="Reset all"><i class="fa-solid fa-rotate"></i></button>
       <span class="pro-sep"></span>
-      <button class="pro-btn pro-hide-sm" data-panel="drawer" title="Toggle tools"><i class="fa-solid fa-panel-left"></i></button>
-      <button class="pro-btn pro-hide-sm" data-panel="props" title="Toggle properties"><i class="fa-solid fa-panel-right"></i></button>
+      <button class="pro-btn pro-hide-sm" data-panel="drawer" title="Toggle tools"><i class="fa-solid fa-table-columns"></i></button>
+      <button class="pro-btn pro-hide-sm" data-panel="props" title="Toggle properties"><i class="fa-solid fa-table-cells"></i></button>
       <button class="pro-btn pro-hide-sm" data-act="fullscreen" title="Fullscreen"><i class="fa-solid fa-maximize"></i></button>
       <div class="pro-context-tools" id="proContextTools"></div>
       <button class="pro-btn pro-sheet-btn" data-panel="props" title="Settings"><i class="fa-solid fa-sliders"></i></button>

@@ -1166,7 +1166,7 @@ function renderHome(root){
         b.dataset.toolId=c.dataset.toolId;
         b.innerHTML='<span class="search-result__icon"><i class="fa-solid '+(tool?tool.icon:'fa-wand-magic-sparkles')+'"></i></span>'
           +'<span class="search-result__text"><strong>'+escapeHtml(c.dataset.title||'')+'</strong><small>'+escapeHtml(c.dataset.cat||'')+' · '+escapeHtml(c.dataset.desc||'')+'</small></span>'
-          +'<i class="fa-solid fa-arrow-up-right search-result__go"></i>';
+          +'<i class="fa-solid fa-arrow-up-right-from-square search-result__go"></i>';
         paintIcon(b.querySelector('.search-result__icon'),c.dataset.toolId,c.dataset.cat);
         b.addEventListener('click',()=>{ navigate('#/tool/'+c.dataset.toolId); resultsEl.classList.remove('show'); input.blur(); });
         resultsEl.appendChild(b);
@@ -1282,7 +1282,7 @@ function showComingSoonModal(t){
     +'<div class="oc-soon-icon"><i class="fa-solid fa-hammer"></i></div>'
     +'<h2>Coming Soon</h2>'
     +'<p><strong>'+escapeHtml(t.name)+'</strong> is still being built. Your files are safe — no workspace has been opened. Try one of the other 66 ready-to-use tools in the meantime.</p>'
-    +'<div class="actions"><button class="btn btn-primary" type="button" data-act="browse"><i class="fa-solid fa-grid-2"></i> Browse all tools</button>'
+    +'<div class="actions"><button class="btn btn-primary" type="button" data-act="browse"><i class="fa-solid fa-table-cells-large"></i> Browse all tools</button>'
     +'<a class="btn btn-ghost" href="mailto:support@filofa.com?subject='+encodeURIComponent('Tool request: '+t.name)+'">Request this tool</a></div></div>';
   document.body.appendChild(wrap);
   const close=()=>{wrap.remove();document.removeEventListener('keydown',onKey);};
@@ -3840,9 +3840,8 @@ const INFO = {
   terms:{title:'Terms & conditions',icon:'fa-file-contract',body:'Online Converter is provided free of charge for personal and commercial use. The service is offered “as is” without warranty. You are responsible for the files you process and for keeping backups.'},
   contact:{title:'Contact us',icon:'fa-envelope',body:'Questions, feedback or business enquiries? Email us at <a href="mailto:support@filofa.com">support@filofa.com</a> or visit filofa.com. We usually reply within one business day.'},
   faq:{title:'Frequently asked questions',icon:'fa-circle-question',body:'Are my files uploaded? No — files are processed locally in your browser. Translate PDF sends extracted text to an online service only after you agree. Is it free? Yes, all tools are free. Do I need an account? No. Which formats are supported? PDF, DOCX, XLSX, PPTX, JPG, PNG and HTML.'},
-  features:{title:'Features',icon:'fa-star',body:'Merge, split, compress, convert, edit, sign, protect and organize PDFs. Convert between PDF and Word, Excel, PowerPoint, JPG and HTML. Files are processed locally in your browser; Translate PDF uses an online service after consent.'},
   pricing:{title:'100% free',icon:'fa-tag',body:'Online Converter is 100% free. There are no subscriptions, hidden fees or file limits. Advanced server-side workflows are available through Filofa Technology on request.'},
-  features:{title:'Features',icon:'fa-grid-2',body:'Online Converter brings 66 free PDF and image tools into one private, browser-based toolkit: merge, split, compress, convert, edit, sign, protect, OCR and more.'},
+  features:{title:'Features',icon:'fa-table-cells-large',body:'Online Converter brings 66 free PDF and image tools into one private, browser-based toolkit: merge, split, compress, convert, edit, sign, protect, OCR and more.'},
   about:{title:'About us',icon:'fa-circle-info',body:'Online Converter is a free, browser-based PDF and image toolkit developed by Filofa Technology. Files are processed locally in your browser; Translate PDF sends extracted text to an online service only after you agree.'},
   security:{title:'Security',icon:'fa-shield-halved',body:'Files are processed locally in your browser and are not stored by us. Translate PDF is the only exception: after you agree, extracted text is sent to a third-party translation service. Your PDF file itself is never uploaded.'},
   'privacy-policy':{title:'Privacy policy',icon:'fa-shield-halved',body:'Files are processed locally in your browser and are not uploaded to our servers. Translate PDF is the one exception: after you agree, the extracted text is sent to a third-party translation service. Your PDF file is never uploaded. Nothing is sent before consent.'},
@@ -3854,7 +3853,7 @@ function renderInfo(root,key){
   root.innerHTML='';
   const sec=document.createElement('section');
   sec.className='about container';
-  sec.innerHTML=`<div class="tool-header"><div class="icon"><i class="fa-solid ${info.icon}"></i></div><div><h1>${info.title}</h1><p>Online Converter</p></div></div><p style="max-width:760px">${info.body}</p><div class="actions">${mailBtn}<a class="btn btn-primary" href="#/tools"><i class="fa-solid fa-grid-2"></i> Explore all tools</a><a class="btn btn-ghost" href="#/">Back to home</a></div>`;
+  sec.innerHTML=`<div class="tool-header"><div class="icon"><i class="fa-solid ${info.icon}"></i></div><div><h1>${info.title}</h1><p>Online Converter</p></div></div><p style="max-width:760px">${info.body}</p><div class="actions">${mailBtn}<a class="btn btn-primary" href="#/tools"><i class="fa-solid fa-table-cells-large"></i> Explore all tools</a><a class="btn btn-ghost" href="#/">Back to home</a></div>`;
   root.appendChild(sec);
 }
 
@@ -5099,7 +5098,7 @@ function cleanUrlFromHash(h){
   if(h==='#/'||h==='#') return base+'/';
   if(h==='#/tools') return base+'/tools/';
   if(h==='#/studio'||h.startsWith('#/studio/')) return base+'/studio/';
-  if(h.startsWith('#/tool/')) return base+'/tools/'+h.split('/')[2]+'/';
+  if(h.startsWith('#/tool/')) return base+'/tools/'+h.split('/')[2].split('?')[0]+'/';
   const k=h.replace('#/','');
   if(INFO[k]) return base+'/'+k+'/';
   return base+'/';
@@ -5205,7 +5204,7 @@ function route(){
         .catch(()=>{ app.innerHTML='<div class="container" style="padding:60px 20px">Image Studio could not be loaded. Please refresh the page.</div>'; });
     }
   }
-  else if(hash.startsWith('#/tool/')){ ensureCoreLibs(); renderTool(app,hash.split('/')[2]); }
+  else if(hash.startsWith('#/tool/')){ ensureCoreLibs(); renderTool(app,hash.split('/')[2].split('?')[0]); }
   else if(hash==='#/about') renderAbout(app);
   else if(INFO[hash.replace('#/','')]) renderInfo(app,hash.replace('#/',''));
   else renderHome(app);

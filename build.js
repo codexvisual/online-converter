@@ -6,6 +6,24 @@ const data=JSON.parse(fs.readFileSync(path.join(__dirname,'seo','tools-config.js
 
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
+// Shared, CSS-only navigation for static pages (no JS required).
+function staticHeader(logo,current){
+  const links=[
+    ['tools/merge/','Merge PDF'],
+    ['tools/split/','Split PDF'],
+    ['tools/compress/','Compress PDF'],
+    ['tools/image-resize/','Image Resize'],
+    ['tools/','All Tools',true],
+    ['features/','Features',true],
+    ['pricing/','Pricing',true]
+  ];
+  return `<header class="header static-nav"><div class="nav-wrap container">
+  <a class="brand" href="./"><img src="${logo}" alt="Online Converter" class="brand-logo"/></a>
+  <div class="menu"><ul class="menu-main">${links.map(([href,label,optional])=>`<li><a class="nav-link nav-link--direct${optional?' nav-link--optional':''}" href="${href}"${current===href?' aria-current="page"':''}>${esc(label)}</a></li>`).join('')}</ul></div>
+  <div class="nav-actions"><a class="btn-sm" href="studio/">Open Image Studio</a></div>
+</div></header>`;
+}
+
 const GUIDE={
   'Organize PDF':{why:'A well-organised PDF is faster to read and easier to share. Instead of juggling several separate files you can combine chapters, remove mistakes and put pages in the right order in a single pass.',uses:['Combining a cover page, report and appendix into one document','Dropping draft or duplicate pages before sending a contract','Rotating scanned pages that arrived the wrong way round'],tip:'Review the page order on the preview before saving — it is much quicker than rebuilding the document later.'},
   'Optimize PDF':{why:'Large PDFs are slow to email and frustrating to open on a phone. Optimising removes unnecessary data while keeping the pages you actually need readable, so documents stay sharable without special software.',uses:['Shrinking a scanned document so it fits an email attachment','Preparing slides for a website with a strict upload limit','Cleaning up a PDF before archiving it'],tip:'Start with lossless compression; move to image compression only when the file is still too big.'},
@@ -57,11 +75,8 @@ function toolPage(t){
 </head>
 <body>
 <script>window.__BASE_PATH__='../../';</script>
-<header class="header"><div class="container"><a class="brand" href="./"><img src="${base}assets/logo-small.png" alt="Online Converter" class="brand-logo"/></a></div></header>
+${staticHeader('assets/logo-small.png')}
 <main>
-<div class="container" style="padding:20px 0">
-  <nav class="tool-crumb" aria-label="Breadcrumb"><a href="./">Home</a> <i class="fa-solid fa-chevron-right"></i> <span>${esc(t.title)}</span></nav>
-</div>
 <div id="app"><div class="container" style="padding:28px 0"><h1>${esc(t.title)}${t.id==='translate'?' <span class="online-badge">Online service</span>':''}</h1><p style="max-width:760px;color:var(--muted)">${esc(t.metaDescription)}</p></div></div>
 <section class="seo-block container" style="padding:40px 20px;max-width:880px">
   <p class="seo-lead">${esc(t.longDesc)}</p>
@@ -106,12 +121,12 @@ function toolsIndexPage(){
   const base='';
   const url='https://codexvisual.github.io/online-converter/tools/';
   const cats=[...new Set(data.map(t=>t.category))];
-  const secs=cats.map(c=>{
+  const secs=cats.map((c,ci)=>{
     const items=data.filter(t=>t.category===c);
-    return `<section style="margin:0 0 30px">
-  <h2 style="font-size:17px;margin:0 0 12px">${esc(c)} <span style="font-weight:400;color:var(--muted);font-size:13px">(${items.length})</span></h2>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
-    ${items.map(t=>`<a class="card" style="padding:10px 12px;font-size:14px" href="${t.slug}/">${esc(t.title)}${t.id==='translate'?' <span class="online-badge">Online service</span>':''}</a>`).join('\n    ')}
+    return `<section class="tool-dir-group">
+  <div class="tool-dir-head"><h2>${esc(c)}</h2><span class="tool-dir-count">${items.length} tools</span></div>
+  <div class="tool-dir-grid">
+    ${items.map(t=>`<a class="tool-dir-card" data-cat="${ci}" href="tools/${t.slug}/"><span class="tool-dir-icon"><i class="fa-solid ${t.icon}" aria-hidden="true"></i></span><span class="tool-dir-text"><strong>${esc(t.title)}${t.id==='translate'?' <span class="online-badge">Online service</span>':''}</strong><small>${esc(t.desc)}</small></span><i class="fa-solid fa-arrow-right tool-dir-go" aria-hidden="true"></i></a>`).join('\n    ')}
   </div>
 </section>`;
   }).join('\n');
@@ -138,7 +153,7 @@ function toolsIndexPage(){
 <link rel="stylesheet" href="${base}css/style.css" />
 </head>
 <body>
-<header class="header"><div class="container"><a class="brand" href="./"><img src="${base}assets/logo-small.png" alt="Online Converter" class="brand-logo"/></a></div></header>
+${staticHeader('assets/logo-small.png','tools/')}
 <main id="app" class="container" style="padding:28px 20px;max-width:1100px">
 <h1>All Tools</h1>
 <p class="seo-lead">66 free tools for PDFs and images. Every tool runs entirely in your browser — your files are never uploaded, stored or shared.</p>
