@@ -138,7 +138,7 @@ function makeLive(panel,extra,cfg){
     catch(e){ if(my===token) bar.querySelector('.live-dims').textContent='Preview error'; }
     if(my!==token)return;
     paintOriginal();
-    bar.querySelector('.live-dims').textContent=s.w+' × '+s.h+(cfg.estimate?' · estimating…':'');
+    bar.querySelector('.live-dims').textContent=(cfg.dims?cfg.dims(im,get):s.w+' × '+s.h)+(cfg.estimate?' · estimating…':'');
     if(cfg.afterDraw) cfg.afterDraw(cv,bar,get);
     syncButtons();
   }
@@ -465,7 +465,7 @@ INITERS['image-compress']=function(panel){
 };
 
 /* 2 — Resize IMAGE */
-const RESIZE_PRESETS=[['custom','Custom'],['1080','Square 1080'],['1200','Wide 1200'],['800','Portrait 800'],['1920','Full HD 1920']];
+const RESIZE_PRESETS=[['custom','Custom'],['1080x1080','IG Post'],['1080x1920','IG Story'],['1200x628','FB Post'],['851x315','FB Cover'],['1600x900','X Post'],['1280x720','YT Thumb'],['1200x627','LinkedIn']];
 function resizeFormat(get,file){
   const fmt=get('rsF')||'keep';
   if(fmt==='png') return {type:'image/png',ext:'png'};
@@ -476,61 +476,102 @@ function resizeFormat(get,file){
   return {type:'image/jpeg',ext:'jpg'};
 }
 function resizeDims(im,get){
-  const mode=get('rsMode')||'pct';
-  if(mode==='pct'){ const s=Math.max(0.01,Math.min(4,(Number(get('rsPct'))||50)/100)); return {w:Math.round(im.width*s),h:Math.round(im.height*s)}; }
-  const W=Number(get('rsW')),H=Number(get('rsH'));
-  const fit=get('rsFit')||'fit';
-  if(W&&H){ if(fit==='fill') return {w:W,h:H}; const s=Math.min(W/im.width,H/im.height); return {w:Math.round(im.width*s),h:Math.round(im.height*s)}; }
-  if(W) return {w:W,h:Math.round(im.height*W/im.width)};
-  if(H) return {h:H,w:Math.round(im.width*H/im.height)};
+  if(get('rsTab')==='pct'){
+    const s=Math.max(0.05,Math.min(3,(Number(get('rsPct'))||100)/100));
+    return {w:Math.round(im.width*s),h:Math.round(im.height*s)};
+  }
+  const W=Math.max(0,Math.round(Number(get('rsW'))||0));
+  const H=Math.max(0,Math.round(Number(get('rsH'))||0));
+  if(W&&H) return {w:W,h:H};
+  if(W) return {w:W,h:Math.max(1,Math.round(im.height*W/im.width))};
+  if(H) return {h:H,w:Math.max(1,Math.round(im.width*H/im.height))};
   return {w:im.width,h:im.height};
 }
 INITERS['image-resize']=function(panel){
-  const render=(ctx,w,h,im,get)=>{
-    const d=resizeDims(im,get);
+  const render=(ctx,w,h,im)=>{
     ctx.clearRect(0,0,w,h);
-    if(get('rsFit')==='fill'){ ctx.drawImage(im,0,0,d.w,d.h,0,0,w,h); }
-    else {
-      const s=Math.min(w/im.width,h/im.height),dw=im.width*s,dh=im.height*s;
-      ctx.fillStyle=get('rsBg')||'#ffffff'; ctx.fillRect(0,0,w,h);
-      ctx.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);
-    }
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(im,0,0,w,h);
   };
-  imageTool(panel,{button:'Resize images',zipName:'resized_images',render,
-    previewSize:(im,get)=>{const d=resizeDims(im,get);const s=Math.min(1,MAX_PREVIEW/Math.max(d.w,d.h));return {w:Math.round(d.w*s),h:Math.round(d.h*s)};},
+  const tool=imageTool(panel,{button:'Resize images',zipName:'resized_images',render,
+    previewSize:(im,get)=>{const d=resizeDims(im,get);const s=Math.min(1,MAX_PREVIEW/Math.max(d.w,d.h));return {w:Math.max(1,Math.round(d.w*s)),h:Math.max(1,Math.round(d.h*s))};},
+    dims:(im,get)=>{const d=resizeDims(im,get);return Math.max(1,Math.min(8000,d.w))+' × '+Math.max(1,Math.min(8000,d.h));},
     options:opts([
+      '<div class="seg-row" role="tablist" aria-label="Resize mode"><button type="button" class="seg-btn active" data-tab="size" role="tab" aria-selected="true" aria-controls="rsSizeWrap">By size</button><button type="button" class="seg-btn" data-tab="pct" role="tab" aria-selected="false" aria-controls="rsPctWrap">As percentage</button></div>',
+      '<input id="rsTab" type="hidden" value="size" />',
       presets(RESIZE_PRESETS),
-      select('rsMode','Mode',[['pct','Percent'],['px','Pixels']]),
-      range('rsPct','Scale (%)',5,300,50),
-      field('Width / Height (px)','<div class="dual"><input id="rsW" type="number" placeholder="width" /><input id="rsH" type="number" placeholder="height" /></div>'),
+      '<div class="field field--wide" id="rsSizeWrap" role="tabpanel"><label>Dimensions (px)</label><div class="size-row"><input id="rsW" type="number" min="1" max="8000" inputmode="numeric" placeholder="width" aria-label="Width in pixels" /><button type="button" id="rsLock" class="lock-btn" aria-pressed="true" title="Aspect ratio locked" aria-label="Lock aspect ratio"><i class="fa-solid fa-link"></i></button><input id="rsH" type="number" min="1" max="8000" inputmode="numeric" placeholder="height" aria-label="Height in pixels" /></div><small class="field-hint" id="rsSizeHint"></small></div>',
+      '<div class="field field--wide" id="rsPctWrap" role="tabpanel" hidden><label for="rsPct">Scale (%)</label><input id="rsPct" type="range" min="5" max="300" value="100" /><small class="field-hint" id="rsPctHint">100%</small></div>',
       select('rsF','Output format',[['keep','Keep original'],['jpeg','JPG'],['png','PNG'],['webp','WebP']]),
-      field('Target size (KB, optional)','<input id="rsTarget" type="number" min="10" placeholder="e.g. 300" />'),
-      select('rsFit','Fit mode',[['fit','Fit inside'],['fill','Crop to fill']]),
-      color('rsBg','Canvas colour','#ffffff'),
-      range('rsQ','Quality',30,100,94)
+      range('rsQ','Quality',30,100,94),
+      field('Target size (KB, optional)','<input id="rsTarget" type="number" min="10" placeholder="e.g. 300" />')
     ]),
     fullSize:(im,get)=>{const d=resizeDims(im,get);return {w:Math.max(1,Math.min(8000,d.w)),h:Math.max(1,Math.min(8000,d.h))};},
     type:(g,f)=>resizeFormat(g,f).type,
     quality:g=>Math.max(0.3,Number(g('rsQ')||94)/100),
     name:(f,g)=>outName(f,'-resized',resizeFormat(g,f).ext),
-    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:(im,g)=>{const d=resizeDims(im,g);return {w:Math.max(1,Math.min(8000,d.w)),h:Math.max(1,Math.min(8000,d.h))};},render,type:(g,f)=>resizeFormat(g,f).type,quality:g=>Math.max(0.3,Number(g('rsQ')||94)/100),target:g=>g('rsTarget'),name:(f,g)=>outName(f,'-resized',resizeFormat(g,f).ext)})
+    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:(im,g)=>{const d=resizeDims(im,g);return {w:Math.max(1,Math.min(8000,d.w)),h:Math.max(1,Math.min(8000,d.h))};},render,type:(g,f)=>resizeFormat(g,f).type,quality:g=>Math.max(0.3,Number(g('rsQ')||94)/100),target:g=>g('rsTarget'),name:(f,g)=>outName(f,'-resized',resizeFormat(g,f).ext)}),
+    afterDraw:()=>syncHint()
   });
+  const q=sel=>panel.querySelector(sel);
+  const tabEl=q('#rsTab'), wEl=q('#rsW'), hEl=q('#rsH'), pctEl=q('#rsPct'), lockBtn=q('#rsLock');
+  const sizeWrap=q('#rsSizeWrap'), pctWrap=q('#rsPctWrap');
+  let lockOn=true;
+  const src=()=>{const l=tool.live();return l&&l.getImage?l.getImage():null;};
+  function syncTab(){
+    const pct=tabEl.value==='pct';
+    sizeWrap.hidden=pct; pctWrap.hidden=!pct;
+    panel.querySelectorAll('.seg-btn').forEach(b=>{const on=b.dataset.tab===tabEl.value;b.classList.toggle('active',on);b.setAttribute('aria-selected',on?'true':'false');});
+  }
+  function syncLock(){
+    lockBtn.classList.toggle('off',!lockOn);
+    lockBtn.setAttribute('aria-pressed',lockOn?'true':'false');
+    lockBtn.title=lockOn?'Aspect ratio locked':'Aspect ratio unlocked';
+    lockBtn.innerHTML='<i class="fa-solid '+(lockOn?'fa-link':'fa-link-slash')+'"></i>';
+  }
+  function syncHint(){
+    const im=src();
+    const sh=q('#rsSizeHint');
+    if(sh) sh.textContent=im?('Original '+im.width+' × '+im.height):'';
+    const ph=q('#rsPctHint');
+    if(ph&&im){const s=Math.max(0.05,Math.min(3,(Number(pctEl.value)||100)/100));ph.textContent=pctEl.value+'% · '+Math.round(im.width*s)+' × '+Math.round(im.height*s);}
+    else if(ph) ph.textContent=pctEl.value+'%';
+  }
+  function setPreset(name){ panel.querySelectorAll('.preset-btn').forEach(b=>b.classList.toggle('active',b.dataset.preset===name)); }
+  function setTab(t){ if(tabEl.value!==t){tabEl.value=t;syncTab();if(t==='pct')setPreset('');} }
+  panel.querySelectorAll('.seg-btn').forEach(b=>b.addEventListener('click',()=>{setTab(b.dataset.tab);panel.dispatchEvent(new Event('input',{bubbles:true}));}));
+  lockBtn.addEventListener('click',()=>{
+    lockOn=!lockOn; syncLock();
+    const im=src();
+    if(lockOn&&im&&im.width&&wEl.value) hEl.value=Math.max(1,Math.round(Number(wEl.value)*im.height/im.width));
+    panel.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  wEl.addEventListener('input',()=>{
+    setTab('size'); setPreset('custom');
+    const im=src();
+    if(lockOn&&im&&im.width){const W=Number(wEl.value);if(W>0)hEl.value=Math.max(1,Math.round(W*im.height/im.width));}
+    syncHint();
+  });
+  hEl.addEventListener('input',()=>{
+    setTab('size'); setPreset('custom');
+    const im=src();
+    if(lockOn&&im&&im.width){const H=Number(hEl.value);if(H>0)wEl.value=Math.max(1,Math.round(H*im.width/im.height));}
+    syncHint();
+  });
+  pctEl.addEventListener('input',()=>{setTab('pct');syncHint();});
   bindPresets(panel,p=>{
-    if(p==='custom')return;
-    panel.querySelector('#rsMode').value='px';
-    const n=Number(p);
-    if(p==='1080'){panel.querySelector('#rsW').value=1080;panel.querySelector('#rsH').value=1080;}
-    else if(p==='1200'){panel.querySelector('#rsW').value=1200;panel.querySelector('#rsH').value=630;}
-    else if(p==='800'){panel.querySelector('#rsW').value=800;panel.querySelector('#rsH').value=1000;}
-    else {panel.querySelector('#rsW').value=1920;panel.querySelector('#rsH').value=1080;}
+    if(p==='custom'){
+      setTab('size');
+      const im=src();
+      if(im){wEl.value=im.width;hEl.value=im.height;}else{wEl.value='';hEl.value='';}
+    }else{
+      const m=/^(\d+)x(\d+)$/.exec(p);
+      if(m){setTab('size');wEl.value=m[1];hEl.value=m[2];lockOn=true;syncLock();}
+    }
+    syncHint();
   });
-  /* typing a pixel size should switch Mode to Pixels automatically, otherwise it is ignored */
-  const modeEl=panel.querySelector('#rsMode'), pctEl=panel.querySelector('#rsPct');
-  const wEl=panel.querySelector('#rsW'), hEl=panel.querySelector('#rsH');
-  const useMode=m=>{ if(modeEl&&modeEl.value!==m) modeEl.value=m; };
-  if(wEl) wEl.addEventListener('input',()=>useMode('px'));
-  if(hEl) hEl.addEventListener('input',()=>useMode('px'));
-  if(pctEl) pctEl.addEventListener('input',()=>useMode('pct'));
+  syncTab();syncLock();syncHint();
 };
 
 /* 3 — Crop IMAGE */
