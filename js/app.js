@@ -1441,9 +1441,16 @@ async function fileToPdf(file,rotation=0){
 INITERS.merge = function(panel){
   let files=[];
   const list=document.createElement('div'); list.className='file-list';
+  const summary=document.createElement('div'); summary.className='file-hint'; summary.hidden=true;
   createDropzone(panel,{accept:'application/pdf,image/jpeg,image/png,image/webp,image/gif,image/bmp',multiple:true,onFiles:f=>{files=files.concat(f);rerender();}});
   panel.insertBefore(list, panel.querySelector('.status'));
-  function rerender(){ renderFileList(list,files,rerender,true); }
+  panel.insertBefore(summary, panel.querySelector('.status'));
+  function rerender(){
+    renderFileList(list,files,rerender,true);
+    const bytes=files.reduce((n,f)=>n+(f.size||0),0);
+    summary.hidden=!files.length;
+    summary.textContent=files.length+' file(s) · '+formatBytes(bytes)+(files.length<2?' · add one more file to merge':'');
+  }
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML='<div class="field"><label for="mgSize">Page size / alignment</label><select id="mgSize">'
@@ -1487,7 +1494,10 @@ INITERS.merge = function(panel){
     }catch(e){friendlyError(panel,e);}
     finally{ctl.done();}
   });
-  actions.appendChild(btn);
+  const clearBtn=document.createElement('button'); clearBtn.className='btn btn-ghost'; clearBtn.type='button';
+  clearBtn.innerHTML='<i class="fa-solid fa-trash-can"></i> Clear all';
+  clearBtn.addEventListener('click',()=>{ files=[]; rerender(); clearDownload(panel); setStatus(panel,'Files cleared.','info'); });
+  actions.appendChild(btn); actions.appendChild(clearBtn);
   panel.insertBefore(actions, panel.querySelector('.status'));
 };
 
@@ -1630,6 +1640,71 @@ function parseRanges(str,total){
     return [[...Array(total).keys()].map(i=>i+1)];
   }
   return out;
+}
+function packPages(pages){
+  const a=[...new Set(pages)].sort((x,y)=>x-y);
+  if(!a.length) return '';
+  const out=[]; let s=a[0], p=a[0];
+  for(let i=1;i<=a.length;i++){
+    if(i<a.length && a[i]===p+1){ p=a[i]; continue; }
+    out.push(s===p?String(s):s+'-'+p); s=p=a[i];
+  }
+  return out.join(',');
+}
+/* Visual page picker used by Extract / Remove pages. The range field stays as
+   an alternative; both stay in sync. Previews are lazy-free but capped at 60
+   pages so a large PDF cannot freeze the tab. */
+function buildPagePicker(panel,file,inputId){
+  const host=document.createElement('div'); host.className='page-picker';
+  host.innerHTML='<div class="page-picker-head"><span><strong>Select pages</strong> · <span class="page-picker-count">None selected</span></span>'
+    +'<span class="page-picker-tools"><button type="button" data-act="all">All</button><button type="button" data-act="none">None</button></span></div>'
+    +'<div class="page-picker-grid"></div>';
+  const before=panel.querySelector('.actions')||panel.querySelector('.status');
+  panel.insertBefore(host,before);
+  const grid=host.querySelector('.page-picker-grid'), count=host.querySelector('.page-picker-count');
+  const input=panel.querySelector('#'+inputId);
+  const selected=new Set(); let total=0;
+  const pages=()=>[...selected].sort((a,b)=>a-b);
+  function paint(){
+    count.textContent=selected.size?selected.size+' selected':'None selected';
+    grid.querySelectorAll('.page-card').forEach(c=>c.classList.toggle('sel',selected.has(Number(c.dataset.page))));
+  }
+  function syncInput(){ if(input) input.value=packPages(pages()); }
+  host.querySelector('[data-act=all]').addEventListener('click',()=>{ for(let n=1;n<=total;n++)selected.add(n); paint(); syncInput(); });
+  host.querySelector('[data-act=none]').addEventListener('click',()=>{ selected.clear(); paint(); syncInput(); });
+  if(input) input.addEventListener('change',()=>{
+    const raw=input.value.trim(); selected.clear();
+    if(raw){ try{ parseRanges(raw,total).flat().forEach(n=>selected.add(n)); }catch(e){} }
+    paint();
+  });
+  (async()=>{
+    try{
+      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise;
+      total=pdf.numPages;
+      const limit=Math.min(total,60);
+      for(let n=1;n<=limit;n++){
+        const pg=await pdf.getPage(n), base=pg.getViewport({scale:1});
+        const vp=pg.getViewport({scale:Math.min(1,120/base.width)});
+        const cv=document.createElement('canvas');
+        cv.width=Math.max(1,Math.round(vp.width)); cv.height=Math.max(1,Math.round(vp.height));
+        await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+        const card=document.createElement('button'); card.type='button'; card.className='page-card'; card.dataset.page=String(n);
+        card.title='Page '+n;
+        card.innerHTML='<img src="'+cv.toDataURL('image/jpeg',0.55)+'" alt="" /><span>'+n+'</span><i class="fa-solid fa-check"></i>';
+        card.addEventListener('click',()=>{ const p=Number(card.dataset.page); if(selected.has(p))selected.delete(p); else selected.add(p); paint(); syncInput(); });
+        grid.appendChild(card);
+      }
+      if(total>limit){
+        const hint=document.createElement('div'); hint.className='file-hint';
+        hint.textContent='Showing the first '+limit+' pages. Use the range field for later pages.';
+        host.appendChild(hint);
+      }
+    }catch(e){
+      const hint=document.createElement('div'); hint.className='file-hint';
+      hint.textContent='Page previews unavailable: '+e.message; host.appendChild(hint);
+    }
+  })();
+  return {host,pages,total:()=>total};
 }
 
 /* ---------- COMPRESS ---------- */
@@ -3900,11 +3975,17 @@ function renderInfo(root,key){
 
 /* ---------- REMOVE PAGES ---------- */
 INITERS['remove-pages'] = function(panel){
-  let files=[];
+  let files=[], picker=null;
   const list=document.createElement('div'); list.className='file-list';
-  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();}});
+  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{
+    if(picker&&picker.host.parentNode)picker.host.parentNode.removeChild(picker.host);
+    files=[f[0]]; rerender(); picker=buildPagePicker(panel,files[0],'rmPages');
+  }});
   panel.insertBefore(list,panel.querySelector('.status'));
-  function rerender(){ renderFileList(list,files,rerender); }
+  function rerender(){
+    renderFileList(list,files,rerender);
+    if(!files.length&&picker){ if(picker.host.parentNode)picker.host.parentNode.removeChild(picker.host); picker=null; }
+  }
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML='<div class="field"><label for="rmPages">Pages to remove (e.g. 2,4-6)</label><input id="rmPages" placeholder="1,3,5-7" /></div>';
@@ -3913,14 +3994,16 @@ INITERS['remove-pages'] = function(panel){
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-circle-minus"></i> Remove pages';
   btn.addEventListener('click',async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
-    const raw=panel.querySelector('#rmPages').value.trim();
-    if(!raw){setStatus(panel,'Enter page numbers to remove.','error');return;}
     try{
       showProgress(panel,true);
       const {PDFDocument}=PDFLib;
       const doc=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()));
       const total=doc.getPageCount();
-      const pages=[...new Set(parseRanges(raw,total).flat().map(n=>n-1))].sort((a,b)=>b-a);
+      const raw=panel.querySelector('#rmPages').value.trim();
+      const picked=picker?picker.pages():[];
+      const chosen=picked.length?picked:(raw?parseRanges(raw,total).flat():[]);
+      const pages=[...new Set(chosen.map(n=>n-1))].sort((a,b)=>b-a);
+      if(!pages.length){setStatus(panel,'Select pages on the thumbnails or enter page numbers.','error');return;}
       if(pages.length>=total){setStatus(panel,'Cannot remove every page.','error');return;}
       pages.forEach(i=>doc.removePage(i));
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'pages-removed.pdf');
@@ -3934,11 +4017,17 @@ INITERS['remove-pages'] = function(panel){
 
 /* ---------- EXTRACT PAGES ---------- */
 INITERS['extract-pages'] = function(panel){
-  let files=[];
+  let files=[], picker=null;
   const list=document.createElement('div'); list.className='file-list';
-  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();}});
+  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{
+    if(picker&&picker.host.parentNode)picker.host.parentNode.removeChild(picker.host);
+    files=[f[0]]; rerender(); picker=buildPagePicker(panel,files[0],'exPages');
+  }});
   panel.insertBefore(list,panel.querySelector('.status'));
-  function rerender(){ renderFileList(list,files,rerender); }
+  function rerender(){
+    renderFileList(list,files,rerender);
+    if(!files.length&&picker){ if(picker.host.parentNode)picker.host.parentNode.removeChild(picker.host); picker=null; }
+  }
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML='<div class="field"><label for="exPages">Pages to extract (e.g. 2,4-6)</label><input id="exPages" placeholder="1,3,5-7" /></div>';
@@ -3947,15 +4036,15 @@ INITERS['extract-pages'] = function(panel){
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-export"></i> Extract pages';
   btn.addEventListener('click',async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
-    const raw=panel.querySelector('#exPages').value.trim();
-    if(!raw){setStatus(panel,'Enter page numbers to extract.','error');return;}
     try{
       showProgress(panel,true);
       const {PDFDocument}=PDFLib;
       const src=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()));
       const total=src.getPageCount();
-      const pages=[...new Set(parseRanges(raw,total).flat())];
-      if(!pages.length){setStatus(panel,'No valid pages in that range.','error');return;}
+      const raw=panel.querySelector('#exPages').value.trim();
+      const picked=picker?picker.pages():[];
+      const pages=[...new Set(picked.length?picked:(raw?parseRanges(raw,total).flat():[]))];
+      if(!pages.length){setStatus(panel,'Select pages on the thumbnails or enter page numbers.','error');return;}
       const out=await PDFDocument.create();
       const copied=await out.copyPages(src,pages.map(n=>n-1));
       copied.forEach(p=>out.addPage(p));

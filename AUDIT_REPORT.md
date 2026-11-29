@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v63`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v64`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -158,6 +158,20 @@ Phase 7 is the current work.
 - Split PDF: only the fields relevant to the selected mode are shown, and the PDF page count is
   displayed after upload. Compress PDF: the duplicate “Less” level was removed, extreme-only
   fields are hidden until selected, and a warning explains that text becomes non-selectable.
+
+## Phase 9 — one-by-one tool improvements
+
+- **Extract pages / Remove pages**: added a visual page picker (rendered thumbnails, click to
+  toggle, All / None, live selected count). The range field stays as an alternative and both
+  stay in sync. Previews are capped at 60 pages for large PDFs.
+- **Merge PDF**: added a file count + total size summary, an “add one more file” hint for a
+  single selection, and a Clear all button that also drops the stale download.
+- **Image to Base64**: clicking the output selects it; clipboard failure now selects the text
+  and tells the user to press Ctrl+C instead of claiming success.
+- **Image Color Picker**: fixed the readout not updating (it looked inside the result panel
+  instead of the options), added a Copy button for the sampled hex value.
+- **SVG Optimizer**: the minifier no longer collapses whitespace inside text nodes, the hint
+  now describes what it actually removes, and a before/after size table is shown.
 
 ## Remaining risks
 

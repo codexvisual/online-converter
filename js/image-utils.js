@@ -53,20 +53,25 @@ INITERS['image-base64']=function(panel){
       r.onload=()=>{
         window.__b64=r.result;
         const raw=String(r.result).split(',')[1]||'';
-        result.innerHTML='<div class="util-stat">'+esc(f.name)+' · '+fmt(f.size)+'</div><textarea id="b64Out" rows="7" readonly>'+esc(get('b64Mode')==='raw'?raw:r.result)+'</textarea>';
-        result.querySelector('#b64Out').addEventListener('change',()=>{});
+        result.innerHTML='<div class="util-stat">'+esc(f.name)+' · '+fmt(f.size)+'</div><textarea id="b64Out" rows="7" readonly>'+esc(get('b64Mode')==='raw'?raw:r.result)+'</textarea><div class="file-hint">Click the text to select it, then press Copy Base64.</div>';
+        result.querySelector('#b64Out').addEventListener('click',e=>e.target.select());
       };r.readAsDataURL(f);
     },
     process:async(files,get,panel,result)=>{
       const el=result.querySelector('#b64Out');
       if(!el||!el.value)throw new Error('Select an image first.');
-      try{await navigator.clipboard.writeText(el.value);return 'Base64 copied to clipboard.';}
-      catch(e){el.select();document.execCommand('copy');return 'Base64 copied.';}
+      const ok=await copyText(el.value); if(!ok){ el.focus(); el.select(); } return ok?'Base64 copied to clipboard.':'Clipboard blocked - text selected, press Ctrl+C.';
     }});
   panel.addEventListener('change',e=>{if(e.target.id==='b64Mode'&&window.__b64)shellRefresh(panel);});
 };
 function shellRefresh(panel){const out=panel.querySelector('#b64Out');if(!out||!window.__b64)return;const raw=String(window.__b64).split(',')[1]||'';out.value=panel.querySelector('#b64Mode').value==='raw'?raw:window.__b64;}
 function fmt(n){return n>1048576?(n/1048576).toFixed(2)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+async function copyText(text){
+  try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+  const ta=document.createElement('textarea'); ta.value=text;
+  ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select();
+  let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); return ok;
+}
 
 /* Base64 → Image */
 INITERS['base64-image']=function(panel){
@@ -89,14 +94,14 @@ INITERS['base64-image']=function(panel){
 /* Image Color Picker */
 INITERS['image-color-picker']=function(panel){
   shell(panel,{button:'Analyse colours',multiple:false,
-    options:'<div class="field"><label>Picked colour</label><div class="pick-readout"><span class="pick-swatch"></span><code class="pick-hex">—</code></div></div>',
+    options:'<div class="field"><label>Picked colour</label><div class="pick-readout"><span class="pick-swatch"></span><code class="pick-hex">—</code><button type="button" class="pick-copy">Copy</button></div></div>',
     onFiles:(files,result,get)=>{
       (async()=>{
         const im=await decodeAny(files[0]);
         const s=Math.min(1,600/im.width),c=canvas(im.width*s,im.height*s);
         c.className='picker-canvas';c.getContext('2d').drawImage(im,0,0,c.width,c.height);
         result.innerHTML='<div class="file-hint">Click anywhere on the image to pick a colour.</div>';result.appendChild(c);
-        const hex=result.querySelector('.pick-hex'),sw=result.querySelector('.pick-swatch');
+        const hex=panel.querySelector('.pick-hex'),sw=panel.querySelector('.pick-swatch');
         c.addEventListener('click',e=>{
           const b=c.getBoundingClientRect(),x=Math.round((e.clientX-b.left)*c.width/b.width),y=Math.round((e.clientY-b.top)*c.height/b.height);
           const d=c.getContext('2d').getImageData(Math.max(0,Math.min(c.width-1,x)),Math.max(0,Math.min(c.height-1,y)),1,1).data;
@@ -112,13 +117,20 @@ INITERS['image-color-picker']=function(panel){
       for(let i=0;i<d.length;i+=4*37){const k=[d[i],d[i+1],d[i+2]].map(v=>Math.round(v/16)*16).join(',');counts[k]=(counts[k]||0)+1;}
       const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,6);
       result.insertAdjacentHTML('beforeend','<div class="palette">'+top.map(p=>{const rgb=p[0].split(',').map(Number);const h='#'+rgb.map(v=>Math.min(255,v).toString(16).padStart(2,'0')).join('');return '<button type="button" class="palette-chip" data-c="'+h+'" style="background:'+h+'"></button>';}).join('')+'</div><div class="file-hint">Top sampled colours — click to pick.</div>');
-      result.querySelectorAll('.palette-chip').forEach(b=>b.addEventListener('click',()=>{const hex=result.querySelector('.pick-hex'),sw=result.querySelector('.pick-swatch');if(hex)hex.textContent=b.dataset.c;if(sw)sw.style.background=b.dataset.c;}));
+            result.querySelectorAll('.palette-chip').forEach(b=>b.addEventListener('click',()=>{const hx=panel.querySelector('.pick-hex'),sw=panel.querySelector('.pick-swatch');if(hx)hx.textContent=b.dataset.c;if(sw)sw.style.background=b.dataset.c;}));
       const colors=top.map(p=>'#'+p[0].split(',').map(n=>Math.min(255,Number(n)).toString(16).padStart(2,'0')).join(''));
       result.insertAdjacentHTML('beforeend','<div class="actions" style="margin-top:10px"><button type="button" class="btn btn-ghost" id="palCss"><i class="fa-solid fa-code"></i> Export CSS</button><button type="button" class="btn btn-ghost" id="palJson"><i class="fa-solid fa-file-code"></i> Export JSON</button></div>');
       result.querySelector('#palCss').addEventListener('click',()=>downloadBlob(new Blob([':root{\n'+colors.map((c,i)=>'  --palette-'+(i+1)+': '+c+';').join('\n')+'\n}\n'],{type:'text/css'}),'palette.css'));
       result.querySelector('#palJson').addEventListener('click',()=>downloadBlob(new Blob([JSON.stringify({colors},null,2)],{type:'application/json'}),'palette.json'));
       return 'Colour palette sampled.';
     }});
+  const copyBtn=panel.querySelector('.pick-copy');
+  if(copyBtn) copyBtn.addEventListener('click',async()=>{
+    const txt=(panel.querySelector('.pick-hex')||{}).textContent||'';
+    const m=/#[0-9A-Fa-f]{6}/.exec(txt);
+    if(!m){ setStatus(panel,'Pick a colour first.','error'); return; }
+    setStatus(panel,await copyText(m[0])?('Copied '+m[0]):'Select the hex value and copy it manually.','info');
+  });
 };
 
 /* Metadata viewer + strip */
@@ -152,16 +164,20 @@ INITERS['image-metadata']=function(panel){
 /* SVG optimizer */
 INITERS['svg-optimizer']=function(panel){
   shell(panel,{button:'Optimize SVG',accept:'.svg,image/svg+xml',
-    onFiles:(files,result)=>{result.innerHTML='<div class="file-hint">'+files.length+' SVG file(s) ready. Optimization removes comments, whitespace and unnecessary metadata.</div>';},
-    process:async(files,get,panel)=>{
-      const out=[];
+    onFiles:(files,result)=>{result.innerHTML='<div class="file-hint">'+files.length+' SVG file(s) ready. Optimization removes comments, the XML declaration and whitespace between tags; text inside your SVG is left untouched.</div>';},
+    process:async(files,get,panel,result)=>{
+      const out=[],rows=[];
       for(const f of files){
         let txt=await f.text();
         const before=txt.length;
-        txt=txt.replace(/<!--[\s\S]*?-->/g,'').replace(/<\?xml[^>]*\?>/g,'').replace(/>\s+</g,'><').replace(/\s{2,}/g,' ').replace(/\s*=\s*"/g,'="').trim();
+        txt=txt.replace(/<!--[\s\S]*?-->/g,'').replace(/<\?xml[^>]*\?>/g,'').replace(/>\s+</g,'><').replace(/\s*=\s*"/g,'="').trim();
         out.push({blob:new Blob([txt],{type:'image/svg+xml'}),name:outName(f,'-min','svg')});
+        const pct=before?Math.round((1-txt.length/before)*100):0;
+        rows.push('<tr><td>'+esc(f.name)+'</td><td>'+fmt(before)+'</td><td>'+fmt(txt.length)+'</td><td>'+pct+'%</td></tr>');
       }
-      await deliverItems(panel,out,'optimized_svg');return 'Optimized '+files.length+' SVG(s).';
+      await deliverItems(panel,out,'optimized_svg');
+      if(result) result.innerHTML='<div class="table-wrap"><table class="util-table"><thead><tr><th>File</th><th>Before</th><th>After</th><th>Saved</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+      return 'Optimized '+files.length+' SVG(s).';
     }});
 };
 
