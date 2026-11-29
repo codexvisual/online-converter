@@ -2307,8 +2307,9 @@ INITERS.protect = async function(panel){
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
-    <div class="field"><label for="protPwd">User password (to open)</label><input id="protPwd" type="password" /></div>
-    <div class="field"><label for="protOwner">Owner password (optional)</label><input id="protOwner" type="password" placeholder="defaults to user password" /></div>
+    <div class="field"><label for="protPwd">User password (to open)</label><div class="pwd-row"><input id="protPwd" type="password" /><button type="button" class="pwd-toggle" data-for="protPwd" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
+    <div class="field"><label for="protConfirm">Confirm password</label><input id="protConfirm" type="password" /></div>
+    <div class="field"><label for="protOwner">Owner password (optional)</label><div class="pwd-row"><input id="protOwner" type="password" placeholder="defaults to user password" /><button type="button" class="pwd-toggle" data-for="protOwner" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
     <div class="field"><label>Permissions</label>
       <div class="perm-grid">
         <label><input type="checkbox" id="permPrint" checked /> Print</label>
@@ -2332,12 +2333,19 @@ INITERS.protect = async function(panel){
     strength.textContent=v?labels[Math.min(score,5)]:'—';
     strength.dataset.level=String(Math.min(score,5));
   });
+  opts.querySelectorAll('.pwd-toggle').forEach(b=>b.addEventListener('click',()=>{
+    const input=panel.querySelector('#'+b.dataset.for), shown=input.type==='text';
+    input.type=shown?'password':'text';
+    b.innerHTML='<i class="fa-solid fa-'+(shown?'eye':'eye-slash')+'"></i>';
+    b.setAttribute('aria-label',shown?'Show password':'Hide password');
+  }));
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-lock"></i> Protect PDF';
   btn.addEventListener('click', async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
     const pwd=panel.querySelector('#protPwd').value;
     if(!pwd){setStatus(panel,'Enter a password.','error');return;}
+    if(pwd!==panel.querySelector('#protConfirm').value){setStatus(panel,'Passwords do not match.','error');return;}
     try{
       showProgress(panel,true);
       const {configure,lock}=await import('../assets/vendor/pdf-lib-encrypt.js');
@@ -2370,8 +2378,14 @@ INITERS.unlock = async function(panel){
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
-    <div class="field"><label for="unlockPwd">Password</label><input id="unlockPwd" type="password" /></div>`;
+    <div class="field"><label for="unlockPwd">Password</label><div class="pwd-row"><input id="unlockPwd" type="password" /><button type="button" class="pwd-toggle" data-for="unlockPwd" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
+  opts.querySelector('.pwd-toggle').addEventListener('click',e=>{
+    const input=panel.querySelector('#unlockPwd'), shown=input.type==='text';
+    input.type=shown?'password':'text';
+    e.currentTarget.innerHTML='<i class="fa-solid fa-'+(shown?'eye':'eye-slash')+'"></i>';
+    e.currentTarget.setAttribute('aria-label',shown?'Show password':'Hide password');
+  });
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-lock-open"></i> Unlock PDF';
   btn.addEventListener('click', async()=>{
@@ -3903,22 +3917,40 @@ INITERS.compare = function(panel){
       <div class="field"><label for="cmpMax">Max pages</label><input id="cmpMax" type="number" value="6" min="1" max="20" /></div>
     </div>`;
   panel.insertBefore(wrap,panel.querySelector('.status'));
-  const d1=wrap.querySelector('#cd1'), d2=wrap.querySelector('#cd2');
-  const i1=d1.querySelector('input'), i2=d2.querySelector('input');
-  d1.addEventListener('click',()=>i1.click()); d2.addEventListener('click',()=>i2.click());
-  i1.addEventListener('change',e=>{ if(e.target.files[0]){ f1=[e.target.files[0]]; d1.querySelector('h3').textContent=e.target.files[0].name; }});
-  i2.addEventListener('change',e=>{ if(e.target.files[0]){ f2=[e.target.files[0]]; d2.querySelector('h3').textContent=e.target.files[0].name; }});
-
   const resultBox=document.createElement('div'); resultBox.className='compare-result';
   panel.insertBefore(resultBox,panel.querySelector('.status'));
+  const d1=wrap.querySelector('#cd1'), d2=wrap.querySelector('#cd2');
+  const i1=d1.querySelector('input'), i2=d2.querySelector('input');
+  function fileChosen(zone,file){
+    zone.querySelector('h3').textContent=file.name;
+    resultBox.innerHTML=''; clearDownload(panel);
+    const s=panel.querySelector('.status'); if(s){ s.textContent=''; s.className='status'; }
+  }
+  d1.addEventListener('click',()=>i1.click()); d2.addEventListener('click',()=>i2.click());
+  i1.addEventListener('change',e=>{ const f=e.target.files[0]; if(f){ f1=[f]; fileChosen(d1,f); } e.target.value=''; });
+  i2.addEventListener('change',e=>{ const f=e.target.files[0]; if(f){ f2=[f]; fileChosen(d2,f); } e.target.value=''; });
+  [[d1,v=>f1=v?[v]:[],'First PDF'],[d2,v=>f2=v?[v]:[],'Second PDF']].forEach(([zone,set,label])=>{
+    ['dragenter','dragover'].forEach(t=>zone.addEventListener(t,ev=>{ev.preventDefault();zone.classList.add('drag');}));
+    ['dragleave','drop'].forEach(t=>zone.addEventListener(t,ev=>{ev.preventDefault();zone.classList.remove('drag');}));
+    zone.addEventListener('drop',ev=>{
+      const f=[...(ev.dataTransfer&&ev.dataTransfer.files||[])].find(x=>x.type==='application/pdf'||/\.pdf$/i.test(x.name));
+      if(f){ set(f); fileChosen(zone,f); } else toast('Drop a PDF file.','error');
+    });
+    const clear=document.createElement('button'); clear.type='button'; clear.className='compare-clear';
+    clear.title='Clear file'; clear.setAttribute('aria-label','Clear '+label);
+    clear.innerHTML='<i class="fa-solid fa-xmark"></i>';
+    clear.addEventListener('click',ev=>{ ev.stopPropagation(); set(null); zone.querySelector('h3').textContent=label; resultBox.innerHTML=''; clearDownload(panel); });
+    zone.appendChild(clear);
+  });
 
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-code-compare"></i> Compare';
   btn.addEventListener('click', async()=>{
     if(!f1.length||!f2.length){setStatus(panel,'Select both PDFs first.','error');return;}
+    let p1=null,p2=null;
     try{
       showProgress(panel,true);
-      const [p1,p2]=await Promise.all([pdfjsLib.getDocument({data:new Uint8Array(await f1[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise,
+      [p1,p2]=await Promise.all([pdfjsLib.getDocument({data:new Uint8Array(await f1[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise,
                                        pdfjsLib.getDocument({data:new Uint8Array(await f2[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise]);
       const max=parseInt(panel.querySelector('#cmpMax').value)||6;
       const n=Math.min(max,Math.max(p1.numPages,p2.numPages));
@@ -3987,7 +4019,11 @@ INITERS.compare = function(panel){
       offerDownload(panel, new Blob([diff],{type:'text/plain'}),'compare.txt');
       setStatus(panel,'Compared! '+changes+' changed word(s).','success');
     }catch(e){friendlyError(panel,e);}
-    finally{showProgress(panel,false);}
+    finally{
+      showProgress(panel,false);
+      if(p1){ try{ await p1.destroy(); }catch(e){} }
+      if(p2){ try{ await p2.destroy(); }catch(e){} }
+    }
   });
   actions.appendChild(btn);
   panel.insertBefore(actions,panel.querySelector('.status'));
