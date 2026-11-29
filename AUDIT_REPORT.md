@@ -90,7 +90,7 @@ locally; Phase 6 is the current work. **Nothing was pushed before this report wa
 - `waitForCore()` now loads missing core libraries through `ensureLib()`; pdf.js worker path
   is set after lazy load; tool pages preload core libraries when opened (never on home).
 - `sw.js` caches the full app shell plus self-hosted vendor JS, fonts and the OG image
-  (71 entries; cross-origin CDN precaching removed because it blocked activation); cache bumped to `oc-shell-v54`. Offline navigation falls back to `index.html`.
+  (71 entries; cross-origin CDN precaching removed because it blocked activation); cache bumped to `oc-shell-v55`. Offline navigation falls back to `index.html`.
 - Organize PDF renders page thumbnails lazily with `IntersectionObserver` instead of all
   pages upfront; thumbnails are cached and re-used after reorder.
 - `README.md` expanded with features, screenshots, privacy note (including the Translate
