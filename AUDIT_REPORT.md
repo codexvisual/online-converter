@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v72`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v73`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -258,6 +258,15 @@ file input present, 0 console errors.
   error instead of an empty file.
 
 All four groups verified at 390×844 with 0 console errors.
+
+## Phase 18 — remaining PDF tools
+
+- **Watermark PDF**: opacity `0` and rotation `0` are now respected instead of falling back to the
+  defaults (0.3 / 45°).
+- **Header & footer**: empty input is rejected up front, and a hint explains the `{n}` / `{total}`
+  placeholders. Verified output text contains `Doc 1/2` and `Page 1`.
+- **Page numbers**: Roman numerals now work up to 99 (11 → `XI`) instead of stopping at X.
+- Checked 11 remaining tools at 390×844 — no horizontal overflow, all action buttons present.
 
 ## Remaining risks
 

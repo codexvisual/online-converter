@@ -2167,7 +2167,11 @@ INITERS['page-numbers'] = function(panel){
       const targets=pagesInput?parseRanges(pagesInput,total).flat().map(n=>n-1):[...Array(total).keys()];
       const prefixRaw=panel.querySelector('#pnPrefix').value||'Page ';
       const font=await embedUnicodeFont(doc,prefixRaw);
-      const toRoman=n=>{const r=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];return r[n]||(n+'');};
+      const toRoman=n=>{
+        if(n<1||n>99) return String(n);
+        const ones=['','I','II','III','IV','V','VI','VII','VIII','IX'], tens=['','X','XX','XXX','XL','L','LX','LXX','LXXX','XC'];
+        return tens[Math.floor(n/10)]+ones[n%10];
+      };
       const toLetters=n=>String.fromCharCode(64+((n-1)%26)+1);
       for(const [k,i] of targets.entries()){
         const page=doc.getPage(i);
@@ -2242,8 +2246,10 @@ INITERS.watermark = function(panel){
       const text=opts.querySelector('#wmText').value||'WATERMARK';
       const font=await embedUnicodeFont(doc,text);
       const size=parseInt(opts.querySelector('#wmSize').value)||48;
-      const opacity=parseFloat(opts.querySelector('#wmOpacity').value)||0.3;
-      const rot=parseInt(opts.querySelector('#wmRot').value)||45;
+      const opRaw=parseFloat(opts.querySelector('#wmOpacity').value);
+      const opacity=isFinite(opRaw)?Math.max(0,Math.min(1,opRaw)):0.3;
+      const rotRaw=parseInt(opts.querySelector('#wmRot').value);
+      const rot=isFinite(rotRaw)?rotRaw:45;
       const col=opts.querySelector('#wmColor').value.split(',').map(Number);
       const pos=opts.querySelector('#wmPos').value;
       const layer=opts.querySelector('#wmLayer').value;
@@ -5344,12 +5350,15 @@ INITERS['header-footer'] = function(panel){
     <div class="field"><label for="hfF">Footer text</label><input id="hfF" placeholder="Page {n} of {total}" /></div>
     <div class="field"><label for="hfSize">Font size</label><input id="hfSize" type="number" value="10" /></div>
     <div class="field"><label for="hfColor">Color</label><select id="hfColor"><option value="0.3,0.3,0.3">Gray</option><option value="0,0,0">Black</option><option value="0.8,0,0">Red</option></select></div>
-    <div class="field"><label for="hfPages">Pages (blank = all)</label><input id="hfPages" placeholder="1,3,5-7" /></div>`;
+    <div class="field"><label for="hfPages">Pages (blank = all)</label><input id="hfPages" placeholder="1,3,5-7" /></div>
+    <div class="field field--wide"><p class="file-hint">Use {n} for the page number and {total} for the page count.</p></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-align-center"></i> Add header & footer';
   btn.addEventListener('click',async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
+    const header0=panel.querySelector('#hfH').value.trim(), footer0=panel.querySelector('#hfF').value.trim();
+    if(!header0&&!footer0){setStatus(panel,'Enter header or footer text.','error');return;}
     try{
       showProgress(panel,true);
       const {PDFDocument,StandardFonts,rgb}=PDFLib;
