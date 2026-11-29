@@ -2676,9 +2676,16 @@ function safeViewport(page,scale){
 function initImagesToPdf(panel){
   let files=[];
   const list=document.createElement('div'); list.className='file-list';
+  const summary=document.createElement('div'); summary.className='file-hint'; summary.hidden=true;
   createDropzone(panel,{accept:'image/*',multiple:true,onFiles:f=>{files=files.concat(f);rerender();}});
   panel.insertBefore(list,panel.querySelector('.status'));
-  function rerender(){ renderFileList(list,files,rerender); }
+  panel.insertBefore(summary,panel.querySelector('.status'));
+  function rerender(){
+    renderFileList(list,files,rerender);
+    const bytes=files.reduce((n,f)=>n+(f.size||0),0);
+    summary.hidden=!files.length;
+    summary.textContent=files.length+' image(s) · '+formatBytes(bytes)+' · '+files.length+' PDF page(s) in this order';
+  }
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
@@ -2736,7 +2743,10 @@ function initImagesToPdf(panel){
     }catch(e){friendlyError(panel,e);}
     finally{ctl.done();}
   });
-  actions.appendChild(btn);
+  const clearBtn=document.createElement('button'); clearBtn.className='btn btn-ghost'; clearBtn.type='button';
+  clearBtn.innerHTML='<i class="fa-solid fa-trash-can"></i> Clear all';
+  clearBtn.addEventListener('click',()=>{ files=[]; rerender(); clearDownload(panel); setStatus(panel,'Images cleared.','info'); });
+  actions.appendChild(btn); actions.appendChild(clearBtn);
   panel.insertBefore(actions,panel.querySelector('.status'));
 }
 INITERS['jpg-to-pdf']=initImagesToPdf;
@@ -2780,7 +2790,7 @@ INITERS['pdf-to-word'] = function(panel){
     if(extractJob) return extractJob;
     extractJob=(async()=>{
     try{
-      setStatus(panel,'Reading PDF…','success');
+      setStatus(panel,'Reading PDF…','info');
       const bytes=new Uint8Array(await files[0].arrayBuffer());
       const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
       cachedPages=[];
@@ -3149,13 +3159,14 @@ INITERS['pdf-to-pdfa'] = function(panel){
         const cv=document.createElement('canvas');
         for(let n=1;n<=pdf.numPages;n++){
           const page=await pdf.getPage(n);
+          const base=page.getViewport({scale:1});
           const vp=safeViewport(page,scale);
           cv.width=vp.width; cv.height=vp.height;
           await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
           const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',0.9));
           const img=await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-          const p=doc.addPage([vp.width,vp.height]);
-          p.drawImage(img,{x:0,y:0,width:vp.width,height:vp.height});
+          const p=doc.addPage([base.width,base.height]);
+          p.drawImage(img,{x:0,y:0,width:base.width,height:base.height});
           setProgress(panel,30+50*n/pdf.numPages);
         }
         found.push('Pages flattened to images');
@@ -3227,6 +3238,9 @@ INITERS['word-to-pdf'] = function(panel){
     <div class="field"><label for="w2pOri">Orientation</label><select id="w2pOri"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div>
     <div class="field"><label for="w2pMargin">Margin (pt)</label><input id="w2pMargin" type="number" value="10" min="0" max="60" /></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
+  const note=document.createElement('div'); note.className='tool-note tool-note--warn';
+  note.innerHTML='<i class="fa-solid fa-circle-info"></i> Pages are rendered as images, so text will not be selectable in the PDF.';
+  panel.insertBefore(note,panel.querySelector('.status'));
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-pdf"></i> Convert to PDF';
   btn.addEventListener('click', async()=>{
@@ -3265,6 +3279,9 @@ INITERS['excel-to-pdf'] = function(panel){
     <div class="field"><label for="e2pOri">Orientation</label><select id="e2pOri"><option value="landscape" selected>Landscape</option><option value="portrait">Portrait</option></select></div>
     <div class="field"><label for="e2pMargin">Margin (pt)</label><input id="e2pMargin" type="number" value="10" min="0" max="60" /></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
+  const note=document.createElement('div'); note.className='tool-note tool-note--warn';
+  note.innerHTML='<i class="fa-solid fa-circle-info"></i> Pages are rendered as images, so text will not be selectable in the PDF.';
+  panel.insertBefore(note,panel.querySelector('.status'));
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-pdf"></i> Convert to PDF';
   btn.addEventListener('click', async()=>{
@@ -3299,6 +3316,9 @@ INITERS['ppt-to-pdf'] = function(panel){
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
   rerender();
+  const note=document.createElement('div'); note.className='tool-note tool-note--warn';
+  note.innerHTML='<i class="fa-solid fa-circle-info"></i> Pages are rendered as images, so text will not be selectable in the PDF.';
+  panel.insertBefore(note,panel.querySelector('.status'));
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-pdf"></i> Convert to PDF';
   btn.addEventListener('click', async()=>{
@@ -3358,6 +3378,9 @@ INITERS['html-to-pdf'] = function(panel){
     <div class="field"><label for="h2pSize">Page size</label><select id="h2pSize"><option value="a4">A4</option><option value="letter">Letter</option><option value="legal">Legal</option></select></div>
     <div class="field"><label for="h2pMargin">Margin (pt)</label><input id="h2pMargin" type="number" value="10" min="0" max="60" /></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
+  const note=document.createElement('div'); note.className='tool-note tool-note--warn';
+  note.innerHTML='<i class="fa-solid fa-circle-info"></i> Pages are rendered as images, so text will not be selectable in the PDF.';
+  panel.insertBefore(note,panel.querySelector('.status'));
   opts.querySelector('#htmlFile').addEventListener('change',async e=>{
     const f=e.target.files&&e.target.files[0]; if(!f) return;
     try{ opts.querySelector('#htmlIn').value=await f.text(); setStatus(panel,'Loaded '+f.name+' — click Convert to PDF.','success'); }
@@ -4745,8 +4768,17 @@ INITERS.translate = function(panel){
       +'<p>Translate PDF uses an online translation service. The text extracted from your PDF will be sent to that service. Your PDF file itself is never uploaded. Nothing is sent until you agree.</p>'
       +'<div class="actions"><button class="btn btn-primary" type="button" data-act="agree">Agree and translate</button><button class="btn btn-ghost" type="button" data-act="cancel">Cancel</button></div></div>';
     document.body.appendChild(wrap);
-    const close=()=>{ wrap.remove(); };
-    wrap.querySelector('[data-act="agree"]').addEventListener('click',()=>{ try{sessionStorage.setItem('ocTranslateConsent','yes');}catch(e){} close(); done(); });
+    let closed=false;
+    const close=()=>{ if(closed)return; closed=true; document.removeEventListener('keydown',onKey); wrap.remove(); };
+    const onKey=e=>{
+      if(e.key==='Escape'){ close(); setStatus(panel,'Translation cancelled — nothing was sent.','info'); return; }
+      if(e.key==='Tab'){
+        const btns=[...wrap.querySelectorAll('button')], i=btns.indexOf(document.activeElement);
+        if(btns.length){ e.preventDefault(); btns[(i+(e.shiftKey?-1:1)+btns.length)%btns.length].focus(); }
+      }
+    };
+    document.addEventListener('keydown',onKey);
+    wrap.querySelector('[data-act="agree"]').addEventListener('click',()=>{ try{sessionStorage.setItem('ocTranslateConsent','yes');}catch(e){} close(); if(consentNote)consentNote.hidden=false; done(); });
     wrap.querySelector('[data-act="cancel"]').addEventListener('click',()=>{ close(); setStatus(panel,'Translation cancelled — nothing was sent.','info'); });
     wrap.querySelector('.oc-consent-backdrop').addEventListener('click',close);
     wrap.querySelector('[data-act="agree"]').focus();
@@ -4800,6 +4832,7 @@ INITERS.translate = function(panel){
     if(my!==job)return;
     showProgress(panel,false);
     setStatus(panel,'Live translation ready — choose a format and download.','success');
+    if(runBtn) runBtn.innerHTML='<i class="fa-solid fa-rotate"></i> Translate again';
   }
 
   async function buildOutput(fmt,result,to){
@@ -4848,6 +4881,9 @@ INITERS.translate = function(panel){
     }
   }
 
+  const consentNote=document.createElement('div'); consentNote.className='file-hint'; consentNote.hidden=!hasConsent();
+  consentNote.textContent='Consent granted for this session — extracted text may be sent online when you translate.';
+  panel.insertBefore(consentNote,panel.querySelector('.actions')||panel.querySelector('.status'));
   const actions=document.createElement('div'); actions.className='actions';
   const runBtn=document.createElement('button'); runBtn.className='btn btn-primary'; runBtn.innerHTML='<i class="fa-solid fa-language"></i> Translate text';
   runBtn.addEventListener('click',translateWithConsent);
@@ -4869,7 +4905,11 @@ INITERS.translate = function(panel){
     const v=prev.querySelector('#trOut').value;
     if(!v){setStatus(panel,'Nothing to copy yet.','error');return;}
     try{await navigator.clipboard.writeText(v);toast('Translation copied','success');}
-    catch(e){setStatus(panel,'Copy failed — select the text manually.','error');}
+    catch(e){
+      const ta=prev.querySelector('#trOut'); ta.focus(); ta.select();
+      let ok=false; try{ ok=document.execCommand('copy'); }catch(err){}
+      setStatus(panel,ok?'Translation copied.':'Clipboard blocked — text selected, press Ctrl+C.','info');
+    }
   });
   const viewBtn=document.createElement('button'); viewBtn.className='btn btn-ghost'; viewBtn.innerHTML='<i class="fa-solid fa-columns"></i> Side-by-side';
   let sideShown=false;

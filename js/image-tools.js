@@ -879,8 +879,9 @@ INITERS['image-upscale']=function(panel){
     const session=await window.__ocSessionPromise;
     setStatus(panel,'Enhancing with Real-ESRGAN…','info');
 
-    const cap=384;
+    const cap=512;
     const s=Math.min(1,cap/Math.max(im.width,im.height));
+    if(s<1) setStatus(panel,'AI mode scales large images down to '+cap+'px first — output may be softer.','info');
     const sw=Math.max(1,Math.round(im.width*s)),sh=Math.max(1,Math.round(im.height*s));
     const small=canvas(sw,sh);
     const sctx=small.getContext('2d',{willReadFrequently:true});
@@ -965,7 +966,8 @@ INITERS['image-upscale']=function(panel){
       presets([['2','2x'],['3','3x'],['4','4x']]),
       select('upF','Scale factor',[['2','2x'],['3','3x'],['4','4x']]),
       select('upQ','Quality mode',[['quality','Balanced'],['detail','Sharpen detail'],['fast','Fast']]),
-      select('upO','Format',[['png','PNG'],['jpeg','JPG'],['webp','WebP']])
+      select('upO','Format',[['png','PNG'],['jpeg','JPG'],['webp','WebP']]),
+      '<p class="file-hint">AI mode runs on your device and can take a while on large images.</p>'
     ]),
     fullSize:(im,get)=>{const f=Number(get('upF'))||2;return {w:Math.min(8000,Math.round(im.width*f)),h:Math.min(8000,Math.round(im.height*f))};},
     type:g=>g('upO')==='png'?'image/png':g('upO')==='webp'?'image/webp':'image/jpeg',quality:()=>0.95,

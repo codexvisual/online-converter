@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v70`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v71`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -229,6 +229,22 @@ Phase 7 is the current work.
   names/descriptions keep using the existing `t()` dictionary.
 - Verified at 390×844: home and the image-compress, merge, redact, protect, compare and
   extract-pages pages have no horizontal overflow.
+
+## Phase 16 — conversion tools / consent / upscale
+
+- **JPG to PDF**: added a file count/total-size summary and a Clear all button; verified two
+  images produce a two-page PDF.
+- **Word / PowerPoint / Excel / HTML to PDF**: added an upfront note that pages are rendered as
+  images and text will not be selectable, instead of revealing it only after conversion.
+- **Prepare for archiving**: in flatten mode the output pages now keep the original PDF page
+  dimensions instead of the scaled render dimensions.
+- **Translate PDF**: the consent dialog now closes on Escape, traps Tab focus and shows an
+  in-page “consent granted” note; the copy button has a clipboard fallback.
+- **Upscale Image**: AI source cap raised from 384 px to 512 px for sharper results, with an
+  honest note when very large images are downscaled.
+
+All 10 requested conversion tools were checked at 390×844: no horizontal overflow, button and
+file input present, 0 console errors.
 
 ## Remaining risks
 
