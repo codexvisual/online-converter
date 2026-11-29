@@ -1,5 +1,5 @@
 /* Online Converter — service worker (offline-first, caches libraries too) */
-const CACHE = 'oc-shell-v61';
+const CACHE = 'oc-shell-v62';
 const CORE = [
   './', './index.html', './404.html', './sitemap.xml', './manifest.json',
   './css/style.css', './css/studio.css',

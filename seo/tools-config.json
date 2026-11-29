@@ -2846,7 +2846,7 @@
     "slug": "remove-bg",
     "title": "Remove background",
     "name": "Remove background",
-    "desc": "Remove plain image backgrounds automatically on upload and save a transparent PNG.",
+    "desc": "Remove image backgrounds automatically on upload with AI cutout or a click-to-erase magic wand. Save a transparent PNG.",
     "icon": "fa-wand-magic-sparkles",
     "category": "Image Tools",
     "metaDescription": "Remove background: Remove plain image backgrounds instantly and save a transparent PNG. 100% free, private and client-side. No upload required.",

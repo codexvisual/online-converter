@@ -350,30 +350,47 @@ async function makeBlurUI(extra,im){
 const BG_WORKER_SRC = `
 self.onmessage=function(e){
   var d=e.data,data=new Uint8ClampedArray(d.buffer),w=d.width,h=d.height,tol=d.tol,feather=d.feather;
+  var mx=d.sx,my=d.sy; /* magic-wand seed in 0..1, or -1 for border mode */
   var N=w*h;
   function rgb(p,c){var dr=data[p]-c[0],dg=data[p+1]-c[1],db=data[p+2]-c[2];return Math.sqrt((dr*dr+dg*dg+db*db)/3);}
   function median(v){v.sort(function(a,b){return a-b;});return v.length?v[v.length>>1]:0;}
-  var sx=[],sy=[],sz=[];
-  function sample(p){sx.push(data[p]);sy.push(data[p+1]);sz.push(data[p+2]);}
-  var step=Math.max(1,Math.floor(Math.min(w,h)/120));
-  for(var x=0;x<w;x+=step){sample(x*4);sample(((h-1)*w+x)*4);}
-  for(var y=0;y<h;y+=step){sample(y*w*4);sample((y*w+w-1)*4);}
-  var bg=[median(sx),median(sy),median(sz)];
-  function edgeBg(ids){
-    var s=[0,0,0],n=0;
-    for(var k=0;k<ids.length;k++){var p=ids[k]*4;if(rgb(p,bg)<=tol*1.8){s[0]+=data[p];s[1]+=data[p+1];s[2]+=data[p+2];n++;}}
-    return n?[s[0]/n,s[1]/n,s[2]/n]:bg;
+  var bg;
+  if(mx>=0){
+    var sp=(Math.round(my*(h-1))*w+Math.round(mx*(w-1)))*4;
+    bg=[data[sp],data[sp+1],data[sp+2]];
+  }else{
+    var sampX=[],sampY=[],sampZ=[];
+    function sample(p){sampX.push(data[p]);sampY.push(data[p+1]);sampZ.push(data[p+2]);}
+    var step=Math.max(1,Math.floor(Math.min(w,h)/120));
+    for(var x=0;x<w;x+=step){sample(x*4);sample(((h-1)*w+x)*4);}
+    for(var y=0;y<h;y+=step){sample(y*w*4);sample((y*w+w-1)*4);}
+    bg=[median(sampX),median(sampY),median(sampZ)];
   }
   var rowBg=[],colBg=[];
-  for(var y=0;y<h;y++)rowBg.push(edgeBg([y*w,y*w+w-1]));
-  for(var x=0;x<w;x++)colBg.push(edgeBg([x,(h-1)*w+x]));
-  function score(x,y){var p=(y*w+x)*4;return Math.min(rgb(p,bg),rgb(p,rowBg[y]),rgb(p,colBg[x]));}
-  /* Flood fill from the image border: only background connected to the edge
-     is removed, so a subject with similar colours keeps its interior. */
+  if(mx<0){
+    function edgeBg(ids){
+      var s=[0,0,0],n=0;
+      for(var k=0;k<ids.length;k++){var p=ids[k]*4;if(rgb(p,bg)<=tol*1.8){s[0]+=data[p];s[1]+=data[p+1];s[2]+=data[p+2];n++;}}
+      return n?[s[0]/n,s[1]/n,s[2]/n]:bg;
+    }
+    for(var y=0;y<h;y++)rowBg.push(edgeBg([y*w,y*w+w-1]));
+    for(var x=0;x<w;x++)colBg.push(edgeBg([x,(h-1)*w+x]));
+  }
+  function score(x,y){
+    var p=(y*w+x)*4;
+    return mx>=0?rgb(p,bg):Math.min(rgb(p,bg),rgb(p,rowBg[y]),rgb(p,colBg[x]));
+  }
+  /* Flood fill from the clicked point (magic wand) or the image border:
+     only the connected region of that colour is removed. */
   var seen=new Uint8Array(N),queue=new Int32Array(N),head=0,tail=0;
   function add(i){if(seen[i])return;seen[i]=1;queue[tail++]=i;}
-  for(var x=0;x<w;x++){if(score(x,0)<=tol)add(x);if(score(x,h-1)<=tol)add((h-1)*w+x);}
-  for(var y=1;y<h-1;y++){if(score(0,y)<=tol)add(y*w);if(score(w-1,y)<=tol)add(y*w+w-1);}
+  if(mx>=0){
+    var sy0=Math.round(my*(h-1)),sx0=Math.round(mx*(w-1));
+    if(score(sx0,sy0)<=tol)add(sy0*w+sx0);
+  }else{
+    for(var x=0;x<w;x++){if(score(x,0)<=tol)add(x);if(score(x,h-1)<=tol)add((h-1)*w+x);}
+    for(var y=1;y<h-1;y++){if(score(0,y)<=tol)add(y*w);if(score(w-1,y)<=tol)add(y*w+w-1);}
+  }
   while(head<tail){
     var i=queue[head++],x=i%w,y=(i-x)/w;
     if(x>0&&!seen[i-1]&&score(x-1,y)<=tol)add(i-1);
@@ -411,29 +428,43 @@ function getBgWorker(){
   return bgWorker;
 }
 let bgSeq=0;
-async function removeBg(im,w,h,tol,feather){
+async function removeBg(im,w,h,tol,feather,seed){
   const c=canvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);
   const idata=ctx.getImageData(0,0,w,h),copy=new Uint8ClampedArray(idata.data);
   const worker=getBgWorker();
   if(!worker){ /* synchronous fallback */
     const data=copy;
     const dist=(p,c)=>Math.abs(data[p]-c[0])+Math.abs(data[p+1]-c[1])+Math.abs(data[p+2]-c[2]);
-    for(let y=0;y<h;y++){
-      const a=y*w*4,b=(y*w+w-1)*4;
-      const c=[(data[a]+data[b])/2,(data[a+1]+data[b+1])/2,(data[a+2]+data[b+2])/2];
+    const alpha=new Uint8Array(w*h);alpha.fill(255);
+    const queue=new Int32Array(w*h);let head=0,tail=0;
+    const add=i=>{if(alpha[i]!==255)return;alpha[i]=0;queue[tail++]=i;};
+    const target=seed?[data[(Math.round(seed.y*(h-1))*w+Math.round(seed.x*(w-1)))*4],
+      data[(Math.round(seed.y*(h-1))*w+Math.round(seed.x*(w-1)))*4+1],
+      data[(Math.round(seed.y*(h-1))*w+Math.round(seed.x*(w-1)))*4+2]]:null;
+    if(seed){
+      const sy0=Math.round(seed.y*(h-1)),sx0=Math.round(seed.x*(w-1));
+      if(dist((sy0*w+sx0)*4,target)<=tol)add(sy0*w+sx0);
+    }else{
       for(let x=0;x<w;x++){
-        const p=(y*w+x)*4,dd=dist(p,c);
-        if(dd<=tol)data[p+3]=dd<tol*0.65?0:Math.round(255*(tol-dd)/(tol*0.35));
+        const a=x*4,b=((h-1)*w+x)*4;
+        const c=[(data[a]+data[b])/2,(data[a+1]+data[b+1])/2,(data[a+2]+data[b+2])/2];
+        if(dist(a,c)<=tol)add(x);if(dist(b,c)<=tol)add((h-1)*w+x);
+      }
+      for(let y=1;y<h-1;y++){
+        const a=y*w*4,b=(y*w+w-1)*4;
+        const c=[(data[a]+data[b])/2,(data[a+1]+data[b+1])/2,(data[a+2]+data[b+2])/2];
+        if(dist(a,c)<=tol)add(y*w);if(dist(b,c)<=tol)add(y*w+w-1);
       }
     }
-    for(let x=0;x<w;x++){
-      const a=x*4,b=((h-1)*w+x)*4;
-      const c=[(data[a]+data[b])/2,(data[a+1]+data[b+1])/2,(data[a+2]+data[b+2])/2];
-      for(let y=0;y<h;y++){
-        const p=(y*w+x)*4,dd=dist(p,c);
-        if(dd<=tol)data[p+3]=dd<tol*0.65?0:Math.round(255*(tol-dd)/(tol*0.35));
-      }
+    while(head<tail){
+      const i=queue[head++],x=i%w,y=(i-x)/w,c=target||[(data[(y*w)*4]+data[(y*w+w-1)*4])/2,
+        (data[(y*w)*4+1]+data[(y*w+w-1)*4+1])/2,(data[(y*w)*4+2]+data[(y*w+w-1)*4+2])/2];
+      if(x>0&&alpha[i-1]===255&&dist((i-1)*4,c)<=tol)add(i-1);
+      if(x<w-1&&alpha[i+1]===255&&dist((i+1)*4,c)<=tol)add(i+1);
+      if(y>0&&alpha[i-w]===255&&dist((i-w)*4,target||c)<=tol)add(i-w);
+      if(y<h-1&&alpha[i+w]===255&&dist((i+w)*4,target||c)<=tol)add(i+w);
     }
+    for(let i=0;i<w*h;i++)data[i*4+3]=alpha[i]?255:0;
     idata.data.set(data);ctx.putImageData(idata,0,0);return c;
   }
   return await new Promise((res,rej)=>{
@@ -446,7 +477,7 @@ async function removeBg(im,w,h,tol,feather){
     worker.addEventListener('message',onMsg);
     const timer=setTimeout(()=>{worker.removeEventListener('message',onMsg);rej(new Error('Background worker timed out'));},15000);
     worker.addEventListener('message',()=>clearTimeout(timer),{once:true});
-    worker.postMessage({id:my,buffer:copy.buffer,width:w,height:h,tol:tol,feather:feather},[copy.buffer]);
+    worker.postMessage({id:my,buffer:copy.buffer,width:w,height:h,tol:tol,feather:feather,sx:seed?seed.x:-1,sy:seed?seed.y:-1},[copy.buffer]);
   });
 }
 
@@ -915,7 +946,7 @@ INITERS['remove-bg']=function(panel){
      ~5 MB model download. The border flood-fill below is the offline fallback. */
   const BG_MODEL=(window.__BASE_PATH__||'')+'assets/vendor/u2netp.onnx';
   const aiCache=new WeakMap();
-  let aiWarned=false;
+  let aiWarned=false, wandSeed=null, wandBound=false;
   const S=320;
   async function aiAlpha(im,w,h){
     const hit=aiCache.get(im);
@@ -977,6 +1008,11 @@ INITERS['remove-bg']=function(panel){
         const c=await removeBg(im,w,h,tol,feather);
         ctx.clearRect(0,0,w,h);ctx.drawImage(c,0,0);
       }
+    } else if(get('bgMode')==='wand'){
+      if(wandSeed){
+        const c=await removeBg(im,w,h,tol,feather,wandSeed);
+        ctx.clearRect(0,0,w,h);ctx.drawImage(c,0,0);
+      }
     } else {
       const c=await removeBg(im,w,h,tol,feather);
       ctx.clearRect(0,0,w,h);ctx.drawImage(c,0,0);
@@ -985,9 +1021,27 @@ INITERS['remove-bg']=function(panel){
     if(bg&&bg!=='transparent'){ ctx.globalCompositeOperation='destination-over';ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over'; }
   };
   imageTool(panel,{button:'Remove background',zipName:'no_background',render,auto:true,
+    onFiles:(files,extra,get,live)=>{
+      wandSeed=null;
+      if(wandBound||!live) return;
+      wandBound=true;
+      live.canvas.style.cursor='crosshair';
+      live.canvas.addEventListener('click',e=>{
+        if(get('bgMode')!=='wand') return;
+        const b=live.canvas.getBoundingClientRect();
+        const nx=(e.clientX-b.left)/b.width, ny=(e.clientY-b.top)/b.height;
+        if(nx<0||nx>1||ny<0||ny>1) return;
+        wandSeed={x:nx,y:ny};
+        setStatus(panel,'Magic wand: colour selected — removing that area.','info');
+        live.refresh();
+        const btn=panel.querySelector('.actions .btn-primary');
+        if(btn) btn.click();
+      });
+    },
     options:opts([
-      select('bgMode','Method',[['ai','AI cutout (best quality)'],['fast','Fast (plain backgrounds)']]),
+      select('bgMode','Method',[['ai','AI cutout (best quality)'],['wand','Magic wand (click a background area)'],['fast','Fast (plain backgrounds)']]),
       '<p class="file-hint">AI cutout runs on your device. The ~4.5 MB model is bundled; first use loads it locally. Nothing is uploaded.</p>',
+      '<p class="file-hint">Magic wand: click any background colour in the preview to erase that connected area. Raise Tolerance for gradients.</p>',
       presets([['45','Auto remove'],['20','Fine edges'],['80','Aggressive']]),
       range('bgTol','Tolerance (fast mode)',10,120,45),range('bgFeather','Edge smoothing',0,100,25),
       select('bgColor','Replace with',[['transparent','Transparent'],['#ffffff','White'],['#e5322d','Brand red'],['#1f2328','Dark']])
