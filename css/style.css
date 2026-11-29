@@ -373,7 +373,9 @@ html[data-theme="dark"] .file-rotation{background:#2a1b1b;color:#ff8a80}
 .sig-canvas-tools input[type=range]{width:120px}
 .sig-type,.sig-image{display:flex;flex-direction:column;gap:10px}
 .sig-type input,.sig-image input{padding:9px 10px;border:1px solid var(--border);border-radius:7px;font-size:14px}
-.sig-preview{margin-top:12px;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.sig-preview{margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+#sigClearAll{border:1px solid var(--border);background:var(--bg);color:var(--muted);border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer}
+#sigClearAll:hover{color:var(--red);border-color:var(--red)}
 .sig-preview img{max-height:60px;border:1px solid var(--border);border-radius:6px;background:#fff;padding:4px}
 .translate-preview{margin-top:16px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;padding:14px}
 .translate-preview textarea{width:100%;resize:vertical;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;color:var(--muted);background:#f9fafb}

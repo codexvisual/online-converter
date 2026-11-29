@@ -613,14 +613,12 @@ async function thumbUrl(f){
       else if(kind==='pdf'){
         const bytes=new Uint8Array(await f.arrayBuffer());
         const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
-        try{
-          const page=await pdf.getPage(1);
-          const vp=page.getViewport({scale:0.35});
-          const canvas=document.createElement('canvas');
-          canvas.width=vp.width; canvas.height=vp.height;
-          await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
-          url=canvas.toDataURL('image/jpeg',0.7);
-        }finally{ try{ await pdf.destroy(); }catch(e){} }
+        const page=await pdf.getPage(1);
+        const vp=page.getViewport({scale:0.35});
+        const canvas=document.createElement('canvas');
+        canvas.width=vp.width; canvas.height=vp.height;
+        await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+        url=canvas.toDataURL('image/jpeg',0.7);
       }
     }catch(e){ url=null; }
     return url;
@@ -1701,7 +1699,6 @@ function buildPagePicker(panel,file,inputId){
         hint.textContent='Showing the first '+limit+' pages. Use the range field for later pages.';
         host.appendChild(hint);
       }
-      try{ await pdf.destroy(); }catch(e){}
     }catch(e){
       const hint=document.createElement('div'); hint.className='file-hint';
       hint.textContent='Page previews unavailable: '+e.message; host.appendChild(hint);
@@ -2441,7 +2438,7 @@ INITERS.sign = function(panel){
     <div class="sig-image" id="sigImage" hidden>
       <input id="sigFile" type="file" accept="image/*" />
     </div>
-    <div class="sig-preview"><span>Preview:</span><img id="sigPreview" alt="Signature preview" /></div>`;
+    <div class="sig-preview"><span>Preview:</span><img id="sigPreview" alt="Signature preview" /><button type="button" id="sigClearAll"><i class="fa-solid fa-trash-can"></i> Clear signature</button></div>`;
   panel.insertBefore(studio,panel.querySelector('.status'));
 
   const canvas=studio.querySelector('#sigCanvas');
@@ -2491,7 +2488,7 @@ studio.querySelector('#sigRedo').addEventListener('click',()=>{ if(sh<sigHistory
       const c=document.createElement('canvas'); c.width=420;c.height=160; const x=c.getContext('2d');
       const font=studio.querySelector('#sigFont').value;
       const family=font==='cursive'?'cursive':font==='serif'?'Georgia,serif':'Arial,sans-serif';
-      x.font='48px '+family; x.fillStyle='#1a3a6b'; x.textBaseline='middle'; x.fillText(t,12,80);
+      x.font='48px '+family; x.fillStyle=studio.querySelector('#sigColor').value||'#1a3a6b'; x.textBaseline='middle'; x.fillText(t,12,80);
       img.src=c.toDataURL('image/png'); img.style.display='block';
     } else {
       const f=studio.querySelector('#sigFile').files[0];
@@ -2500,6 +2497,12 @@ studio.querySelector('#sigRedo').addEventListener('click',()=>{ if(sh<sigHistory
     }
   }
   updatePreview();
+  studio.querySelector('#sigClearAll').addEventListener('click',()=>{
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    signatureReady=false; hasDrawn=false;
+    studio.querySelector('#sigText').value=''; studio.querySelector('#sigFile').value='';
+    snapSig(); updatePreview(); setStatus(panel,'Signature cleared.','info');
+  });
 
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
@@ -2556,11 +2559,15 @@ studio.querySelector('#sigRedo').addEventListener('click',()=>{ if(sh<sigHistory
 
 /* ---------- PDF TO JPG ---------- */
 INITERS['pdf-to-jpg'] = function(panel){
-  let files=[];
+  let files=[], pdfDocPromise=null;
+  async function getPdf(){
+    if(!pdfDocPromise) pdfDocPromise=pdfjsLib.getDocument({data:new Uint8Array(await files[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise;
+    return pdfDocPromise;
+  }
   const list=document.createElement('div'); list.className='file-list';
   const preview=document.createElement('div'); preview.className='jpg-preview'; preview.hidden=true;
   preview.innerHTML='<div class="jpg-preview-head"><strong>Output preview</strong><span class="jpg-preview-info"></span></div><img alt="First page preview" />';
-  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();}});
+  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];pdfDocPromise=null;rerender();}});
   panel.insertBefore(list,panel.querySelector('.status'));
   panel.insertBefore(preview,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); renderPreview(); }
@@ -2581,15 +2588,13 @@ INITERS['pdf-to-jpg'] = function(panel){
       const q=parseFloat(panel.querySelector('#jpgQ').value)||0.92;
       const scale=parseFloat(panel.querySelector('#jpgScale').value)||2;
       const raw=panel.querySelector('#jpgPages').value.trim();
-      const bytes=new Uint8Array(await files[0].arrayBuffer());
-      const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
+      const pdf=await getPdf();
       const targets=raw?parseRanges(raw,pdf.numPages).flat().map(n=>n-1):[0];
       const i=Math.max(0,Math.min(pdf.numPages-1,targets[0]||0));
       const page=await pdf.getPage(i+1), vp=safeViewport(page,scale);
       const cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
       await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
       const blob=await new Promise(res=>cv.toBlob(res,fmt==='png'?'image/png':'image/jpeg',fmt==='png'?undefined:q));
-      try{ await pdf.destroy(); }catch(e){}
       if(my!==previewSeq) return;
       const img=preview.querySelector('img');
       if(img._url) URL.revokeObjectURL(img._url);
@@ -2609,8 +2614,7 @@ INITERS['pdf-to-jpg'] = function(panel){
       const scale=parseFloat(panel.querySelector('#jpgScale').value)||2;
       const mime=fmt==='png'?'image/png':'image/jpeg';
       const ext=fmt==='png'?'png':'jpg';
-      const bytes=new Uint8Array(await files[0].arrayBuffer());
-      const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
+      const pdf=await getPdf();
       const total=pdf.numPages;
       const raw=panel.querySelector('#jpgPages').value.trim();
       const targets=raw?parseRanges(raw,total).flat().map(n=>n-1):[...Array(total).keys()];
@@ -4470,9 +4474,14 @@ INITERS['pdf-forms'] = function(panel){
         const wrap=document.createElement('div'); wrap.className='field';
         const label=document.createElement('label'); label.textContent=name; wrap.appendChild(label);
         let input;
-        if(f.constructor && f.constructor.name==='PDFCheckBox'){
+        if(typeof f.isChecked==='function'){
           input=document.createElement('input'); input.type='checkbox';
           try{ input.checked=f.isChecked(); }catch(e){}
+        } else if(typeof f.getOptions==='function'&&typeof f.select==='function'){
+          input=document.createElement('select');
+          let opts=[]; try{ opts=f.getOptions()||[]; }catch(e){}
+          opts.forEach(o=>{ const op=document.createElement('option'); op.value=o; op.textContent=o||'(blank)'; input.appendChild(op); });
+          try{ input.value=f.getSelected()||opts[0]||''; }catch(e){}
         } else {
           input=document.createElement('input'); input.type='text';
           try{ input.value=f.getText()||''; }catch(e){}
@@ -4493,9 +4502,17 @@ INITERS['pdf-forms'] = function(panel){
       const form=doc.getForm(), fields=form.getFields();
       fieldEls.forEach((el,i)=>{
         const f=fields[i];
-        if(el.type==='checkbox'){ el.checked?f.check():f.uncheck(); }
+        if(el.type==='checkbox'){
+          if(el.checked) f.check();
+          else f.uncheck();
+          if(el.checked && f.acroField && !f.isChecked()){
+            try{ const on=f.acroField.getOnValue(); f.acroField.setValue(on||PDFLib.PDFName.of('Yes')); }catch(e){}
+          }
+        }
+        else if(el.tagName==='SELECT'){ try{ f.select(el.value); }catch(e){} }
         else { try{ f.setText(el.value); }catch(e){} }
       });
+      try{ form.updateFieldAppearances(); }catch(e){}
       offerDownload(panel,new Blob([await doc.save()],{type:'application/pdf'}),'filled-form.pdf');
       setStatus(panel,'Form saved!','success');
     }catch(e){friendlyError(panel,e);}

@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v68`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v69`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -180,7 +180,7 @@ Phase 7 is the current work.
 - **PDF to JPG/PNG**: added an output preview with page number, pixel dimensions and estimated
   size; the quality field is hidden in PNG mode and the button label follows the chosen format.
   A single-page export is named after the actual page (e.g. `page_2.png`).
-- **Resource cleanup**: PDF thumbnails, the page picker and the PDF→image preview now call `pdf.destroy()` after rendering, so browsing many PDF tools no longer piles up pdf.js workers.
+- **PDF→image stability**: the live preview and the final conversion now share one pdf.js document per file, avoiding a race where two workers could leave the action hanging.
 - **GIF conversion**: gifenc is now self-hosted (`gifenc.esm.js`), with the CDN copy kept only
   as a fallback; animated GIF creation works offline after the app shell is cached.
 
@@ -211,6 +211,16 @@ Phase 7 is the current work.
 - **Compare PDF**: both file slots now accept drag-and-drop, have a Clear button, clear stale
   results when a file changes, and release pdf.js documents after comparison.
 
+## Phase 14 — Sign / PDF Forms
+
+- **Sign PDF**: added a “Clear signature” button that works in all three modes (draw, type,
+  upload), and typed signatures now use the chosen colour instead of a hard-coded blue.
+- **PDF Forms**: dropdown and radio-group fields are rendered as `<select>` elements and saved
+  through `select()` instead of being treated as plain text; field appearance updates are
+  requested before saving.
+
+- **PDF to JPG/PNG** now shares a single pdf.js document between the live preview and conversion, preventing intermittent hangs when converting immediately after upload.
+- **PDF to JPG/PNG** now shares a single pdf.js document between the live preview and conversion, preventing intermittent hangs when converting immediately after upload.
 ## Remaining risks
 
 - **Remove background / Upscale** use ONNX Runtime Web. The WASM backend needs `'wasm-unsafe-eval'` in CSP and ~11-21 MB of WASM assets on first use; both models are self-hosted. If the U²-Net model fails, Remove background falls back to the local flood fill; if Real-ESRGAN fails, Upscale falls back to balanced resampling.
