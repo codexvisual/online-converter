@@ -202,7 +202,7 @@ function initFeedback(){
     wrap.innerHTML='<div class="feedback-box" role="dialog" aria-modal="true"><h3>'+t('feedback_title')+'</h3><p>'+t('feedback_desc')+'</p>'
       +'<p class="feedback-email">Send to: <a href="mailto:support@filofa.com">support@filofa.com</a></p>'
       +'<textarea id="fbText" rows="4" placeholder="What happened?"></textarea>'
-      +'<pre id="fbDetails"></pre>'
+      +'<pre id="fbDetails" hidden></pre>'
       +'<div class="actions"><button class="btn btn-primary" id="fbMail"><i class="fa-solid fa-envelope"></i> '+t('feedback_send')+'</button>'
       +'<button class="btn btn-ghost" id="fbCopy"><i class="fa-solid fa-copy"></i> '+t('feedback_copy')+'</button>'
       +'<button class="btn btn-ghost" id="fbCancel">'+t('feedback_cancel')+'</button></div></div>';
