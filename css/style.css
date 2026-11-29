@@ -83,6 +83,7 @@ html[data-theme="dark"] .nav-link--direct[aria-current="page"]{color:#ff8a80;bac
 .apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;max-height:min(62vh,520px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 .app-tile{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:9px 2px;border-radius:14px;font-size:11px;font-weight:600;color:var(--ink);text-align:center;line-height:1.2;transition:background .15s,transform .15s}
 .app-tile>span:last-child{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.apps-empty{margin:8px 4px 4px;padding:10px;text-align:center;font-size:12px;color:var(--muted)}
 .app-tile:hover{background:#f1f3f4;transform:translateY(-1px)}
 .app-icon{--ic1:#60a5fa;--ic2:#2563eb;--ic3:#1d4ed8;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;background:linear-gradient(150deg,var(--ic1),var(--ic2) 60%,var(--ic3));box-shadow:0 5px 12px -4px var(--ic2),inset 0 2px 1px rgba(255,255,255,.4),inset 0 -3px 6px rgba(0,0,0,.12);position:relative;overflow:hidden}
 .app-icon i{position:relative;z-index:1;font-size:18px;text-shadow:0 2px 4px rgba(0,0,0,.18)}

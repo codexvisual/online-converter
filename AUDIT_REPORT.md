@@ -119,7 +119,8 @@ Phase 7 is the current work.
 - Tool route and clean-URL helpers now ignore query strings in the hash, so shared links such
   as `#/tool/image-resize?t=...` still render the correct tool and canonical URL.
 - Removed a duplicate `features` key in `INFO` (dead code shadowed by the later definition).
-- `sw.js` cache bumped to `oc-shell-v58`; viewport, a11y and console audits show no duplicate
+- Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
+- `sw.js` cache bumped to `oc-shell-v59`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
