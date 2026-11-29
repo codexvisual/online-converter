@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v62`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v63`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -139,14 +139,29 @@ Phase 7 is the current work.
 | hreflang tags | 5 | Language is stored in `localStorage`, not a URL; per-language hreflang would be misleading. `lang`/`dir` handling was used instead. |
 | Option labels inside every tool initer | 5 | Dozens of independent initers; central `t()` wrapping was not safe. Tool names/descriptions and static statuses are localized; dynamic count fragments remain English templates. |
 | Web Worker for OCR / big renders | 6 | pdf.js and Tesseract already use their own workers; the other libraries are UMD bundles that cannot be moved into a worker without a bundler, which the project deliberately avoids. Risk exceeded benefit. |
-| ORT WASM files (≈44 MB) in precache | 6 | Would make the offline install impractically large. Upscaling may fetch WASM/model files on first use. |
+| ORT WASM files (≈44 MB) in precache | 6 | Would make the offline install impractically large. Both ONNX models and the WASM runtime are self-hosted and cached by the service worker on first use. |
 | Real AdSense publisher ID | All | User will add manually; no ad-slot is rendered until ads are intentionally implemented. |
 
 ---
 
+## Phase 8 — tool usability pass
+
+- Image tools: the upload box now says “Drop your images here”, supports adding more files
+  without replacing the current selection, and shows a count/total size with per-file Remove
+  and Clear all. Adding or changing files clears a stale download link.
+- Image Compress now honours Target size, keeps the original file type when “Keep original”
+  is selected, and no longer mislabels PNG/WebP output as JPG. Crop, Blur, Rotate and Watermark
+  also write the file extension that matches the chosen output format.
+- Image to JPG: “Transparent background” was renamed “Background colour (fills transparency)”.
+- Upscale Image: the Real-ESRGAN model is now self-hosted (`realesr-general-x4v3.onnx`, BSD-3-Clause)
+  instead of fetched from Hugging Face at runtime; the option no longer promises a download.
+- Split PDF: only the fields relevant to the selected mode are shown, and the PDF page count is
+  displayed after upload. Compress PDF: the duplicate “Less” level was removed, extreme-only
+  fields are hidden until selected, and a warning explains that text becomes non-selectable.
+
 ## Remaining risks
 
-- **Remove background / Upscale** use ONNX Runtime Web. The WASM backend needs `'wasm-unsafe-eval'` in CSP and ~11-21 MB of WASM assets on first use; if the model or backend fails, Remove background falls back to the local flood-fill method.
+- **Remove background / Upscale** use ONNX Runtime Web. The WASM backend needs `'wasm-unsafe-eval'` in CSP and ~11-21 MB of WASM assets on first use; both models are self-hosted. If the U²-Net model fails, Remove background falls back to the local flood fill; if Real-ESRGAN fails, Upscale falls back to balanced resampling.
 - **Translate PDF** depends on a third-party translation endpoint and its CORS behaviour.
   Consent is enforced, but availability is outside our control.
 - **Offline** covers the app shell, UI and most libraries. OCR language data is fetched on

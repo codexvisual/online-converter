@@ -295,6 +295,12 @@ window.addEventListener('unhandledrejection',e=>{
   if(st){ st.textContent='Something went wrong: '+msg; st.className='status show error'; }
   else if(typeof toast==='function') toast('Something went wrong: '+msg,'error');
 });
+function clearDownload(panel){
+  const box=panel && panel.querySelector('.download-box');
+  if(!box) return;
+  if(box._url) URL.revokeObjectURL(box._url);
+  if(box.parentNode) box.parentNode.removeChild(box);
+}
 function offerDownload(panel,blob,name){
   if(!panel){ downloadBlob(blob,name); return; }
   let box=panel.querySelector('.download-box');
@@ -404,14 +410,16 @@ function fileMatchesAccept(file,accept){
     return name.endsWith('.'+a);
   });
 }
-function createDropzone(panel,{accept,multiple,onFiles,core=true}){
+function createDropzone(panel,{accept,multiple,onFiles,core=true,title,acceptLabel:label}){
   const dz=document.createElement('div');
   dz.className='dropzone';
   dz.tabIndex=0; dz.setAttribute('role','button');
   dz.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); input.click(); } });
-  const acceptLabel=accept?accept.split(',').map(x=>x.trim().split('/').pop().toUpperCase()).join(', '):'any';
+  const acceptLabel=label||(accept?accept.split(',').map(x=>x.trim().split('/').pop().toUpperCase()).join(', '):'any');
+  const titleText=title||'Drop your PDF/Image here or click to upload';
+  dz.dataset.title=titleText; dz.dataset.addLabel=multiple?'Add more files':'Choose another file';
   dz.innerHTML='<div class="dz-illustration" aria-hidden="true"><span class="dz-ill-file"><i class="fa-solid fa-file-lines"></i></span><span class="dz-ill-arrow"><i class="fa-solid fa-arrow-down"></i></span><span class="dz-ill-cloud"><i class="fa-solid fa-cloud-arrow-up"></i></span></div>'
-    +'<h3>Drop your PDF/Image here or click to upload</h3><p>'+t('drop_supported')+' '+acceptLabel+' · '+t('privacy_notice')+'</p>';
+    +'<h3>'+escapeHtml(titleText)+'</h3><p>'+t('drop_supported')+' '+escapeHtml(acceptLabel)+' · '+t('privacy_notice')+'</p>';
   const input=document.createElement('input');
   input.type='file'; input.accept=accept||''; input.multiple=!!multiple; input.style.display='none';
   dz.appendChild(input);
@@ -620,6 +628,8 @@ async function thumbUrl(f){
   return url;
 }
 function renderFileList(container,files,onChange,onRotate){
+  const panel=container.closest('.panel');
+  clearDownload(panel);
   container.innerHTML='';
   const multi=files.length>1;
 
@@ -734,12 +744,11 @@ function renderFileList(container,files,onChange,onRotate){
     enableCardDrag(container,files,onChange);
   }
 
-  const panel=container.closest('.panel');
   const dz=panel && panel.querySelector('.dropzone');
   if(dz){
     dz.classList.toggle('compact', files.length>0);
     const h3=dz.querySelector('h3');
-    if(h3) h3.textContent = files.length ? 'Add more files' : 'Drop your PDF/Image here or click to upload';
+    if(h3) h3.textContent = files.length ? (dz.dataset.addLabel||'Add more files') : (dz.dataset.title||'Drop your PDF/Image here or click to upload');
   }
 }
 
@@ -1486,7 +1495,7 @@ INITERS.merge = function(panel){
 INITERS.split = function(panel){
   let files=[];
   const list=document.createElement('div'); list.className='file-list';
-  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();}});
+  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();updateInfo();}});
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
   rerender();
@@ -1504,6 +1513,25 @@ INITERS.split = function(panel){
     <div class="field"><label for="splitRanges">Ranges (e.g. 1-3,4,5-7)</label><input id="splitRanges" placeholder="1-3,4" /></div>
     <div class="field"><label for="splitEvery">Every N pages</label><input id="splitEvery" type="number" value="2" min="1" /></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
+  const modeSel=panel.querySelector('#splitMode');
+  const info=document.createElement('div'); info.className='file-hint'; info.hidden=true;
+  panel.insertBefore(info,panel.querySelector('.status'));
+  function syncSplitFields(){
+    const m=modeSel.value;
+    [['splitScale','jpg'],['splitRanges','ranges'],['splitEvery','every']].forEach(([id,only])=>{
+      const el=panel.querySelector('#'+id), f=el&&el.closest('.field');
+      if(f) f.hidden=only!==m;
+    });
+  }
+  modeSel.addEventListener('change',syncSplitFields); syncSplitFields();
+  async function updateInfo(){
+    if(!files.length){ info.hidden=true; return; }
+    try{
+      const {PDFDocument}=PDFLib;
+      const d=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()),{ignoreEncryption:true});
+      info.hidden=false; info.textContent='This PDF has '+d.getPageCount()+' page(s).';
+    }catch(e){ info.hidden=true; }
+  }
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-scissors"></i> Split PDF';
   btn.addEventListener('click', async()=>{
@@ -1608,14 +1636,14 @@ function parseRanges(str,total){
 INITERS.compress = function(panel){
   let files=[];
   const list=document.createElement('div'); list.className='file-list';
-  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();}});
+  createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();result.hidden=true;}});
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
     <div class="field"><label>Compression level</label>
-      <select id="compLvl"><option value="recommended" selected>Recommended (keep text &amp; vectors)</option><option value="extreme">Extreme (flatten pages to images)</option><option value="less">Less (structure only)</option></select></div>
+      <select id="compLvl"><option value="recommended" selected>Recommended (keep text &amp; vectors)</option><option value="extreme">Extreme (flatten pages to images)</option></select></div>
     <div class="field"><label>Image quality</label>
       <select id="compQ"><option value="auto">Auto by level</option><option value="0.85">High</option><option value="0.7">Medium</option><option value="0.5">Low</option></select></div>
     <div class="field"><label for="compScale">Render scale (image modes)</label><select id="compScale"><option value="auto">Auto by level</option><option value="1.5">1.5×</option><option value="1.2">1.2×</option><option value="1">1×</option></select></div>
@@ -1623,6 +1651,17 @@ INITERS.compress = function(panel){
   panel.insertBefore(opts,panel.querySelector('.status'));
   const result=document.createElement('div'); result.className='compare-summary'; result.hidden=true;
   panel.insertBefore(result,panel.querySelector('.status'));
+  const lvlSel=panel.querySelector('#compLvl');
+  const extremeHint=document.createElement('p'); extremeHint.className='file-hint'; extremeHint.hidden=true;
+  extremeHint.textContent='Extreme mode turns every page into an image: text will no longer be selectable or searchable.';
+  panel.insertBefore(extremeHint,panel.querySelector('.status'));
+  function syncCompressFields(){
+    const extreme=lvlSel.value==='extreme';
+    ['compQ','compScale','compTarget'].forEach(id=>{ const el=panel.querySelector('#'+id), f=el&&el.closest('.field'); if(f)f.hidden=!extreme; });
+    extremeHint.hidden=!extreme;
+    result.hidden=true;
+  }
+  lvlSel.addEventListener('change',syncCompressFields); syncCompressFields();
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-compress"></i> Compress PDF';
   btn.addEventListener('click', async()=>{
@@ -1677,7 +1716,7 @@ INITERS.compress = function(panel){
       result.hidden=false;
       result.innerHTML='<strong>Compression result</strong><br>Original: '+formatBytes(orig)+' → '+(already?'kept original':formatBytes(out.byteLength))
         +'<br>'+(already?'Already optimized — recompression would make it larger, so your original file is kept.':pct+'% smaller')
-        +(level==='less'?' · Text and vectors preserved':' · Pages flattened to images for maximum saving');
+        +(level==='extreme'?' · Pages flattened to images for maximum saving':' · Text and vectors preserved');
       setStatus(panel,already?'Already optimized — original file kept for download.':`Done. Original ${formatBytes(orig)} → ${formatBytes(out.byteLength)} (${pct}% smaller).`,already?'info':'success');
       setProgress(panel,100);
     }catch(e){friendlyError(panel,e);}

@@ -15,6 +15,17 @@ checkpoints.
 It is used only by the Remove background tool, locally in the browser. No image
 is uploaded to any service.
 
+`assets/vendor/realesr-general-x4v3.onnx` is the Real-ESRGAN compact x4
+super-resolution model exported to ONNX.
+
+- Source: https://huggingface.co/Heliosoph/realesrgan-onnx
+  (base model: https://github.com/xinntao/Real-ESRGAN)
+- SHA-256: `09b757accd747d7e423c1d352b3e8f23e77cc5742d04bae958d4eb8082b76fa4`
+- License: BSD-3-Clause (upstream Real-ESRGAN)
+- Authors: Xintao Wang, Liangbin Xie, Chao Dong, Ying Shan.
+
+It is used only by the Upscale Image tool, locally in the browser.
+
 `ort.all.min.js`, `ort-wasm-simd-threaded.{mjs,wasm}` and
 `ort-wasm-simd-threaded.jsep.{mjs,wasm}` are ONNX Runtime Web 1.19.0
 (https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.0/dist/, MIT license), used by

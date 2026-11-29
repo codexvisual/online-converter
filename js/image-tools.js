@@ -184,6 +184,7 @@ function makeLive(panel,extra,cfg){
   return {
     canvas:cv, original:orig, stage:inner, refresh, draw, setCompare,
     setSource:async file=>{ im=await decodeAny(await prepareImage(file)); await draw(); },
+    clear:()=>{ im=null; token++; cv.width=cv.height=1; orig.width=orig.height=1; inner.style.width='0px'; inner.style.height='0px'; const d=bar.querySelector('.live-dims'); if(d)d.textContent=''; },
     getImage:()=>im, get:get, size:size,
     renderFull:async(ctx,w,h)=>{ if(!im) await setSource(cfg.firstFile()); return cfg.render(ctx,w,h,im,get,false); }
   };
@@ -193,12 +194,24 @@ function makeLive(panel,extra,cfg){
 function imageTool(panel,cfg){
   let files=[], live=null, running=false;
   const status=panel.querySelector('.status');
-  createDropzone(panel,{accept:cfg.accept||IMG_ACCEPT,multiple:cfg.multiple!==false,core:false,onFiles:f=>{
-    files=[...f]; renderList();
-    if(cfg.render && live) live.setSource(files[0]);
-    if(cfg.onFiles) cfg.onFiles(files,extra,get,live);
-    if(cfg.auto && files.length) run();
-  }});
+  const multi=cfg.multiple!==false;
+  const fileKey=f=>[f.name,f.size,f.lastModified].join(':');
+  function clearResult(){ clearDownload(panel); }
+  createDropzone(panel,{accept:cfg.accept||IMG_ACCEPT,multiple:multi,core:false,
+    title:cfg.dropTitle||'Drop your images here or click to upload',
+    acceptLabel:'JPG, PNG, WEBP, GIF, SVG, TIFF, HEIC, PSD',
+    onFiles:incoming=>{
+      const picked=[...incoming];
+      if(!multi) files=picked.slice(0,1);
+      else{
+        const seen=new Set(files.map(fileKey));
+        picked.forEach(f=>{ const k=fileKey(f); if(!seen.has(k)){ seen.add(k); files.push(f); } });
+      }
+      clearResult(); renderList();
+      if(cfg.render && live && files[0]) live.setSource(files[0]);
+      if(cfg.onFiles) cfg.onFiles(files,extra,get,live);
+      if(cfg.auto && files.length) run();
+    }});
   const list=document.createElement('div'); list.className='file-list image-file-list';
   const optsEl=document.createElement('div'); optsEl.className='options image-options'; optsEl.innerHTML=cfg.options||'';
   const extra=document.createElement('div'); extra.className='image-extra';
@@ -210,7 +223,17 @@ function imageTool(panel,cfg){
   if(cfg.bind) cfg.bind(panel);
   function get(id){ const el=panel.querySelector('#'+id); return el?(el.type==='checkbox'?el.checked:el.value):''; }
   function renderList(){
-    list.innerHTML=files.length?files.map(f=>'<div class="image-file"><i class="fa-solid fa-image"></i><span>'+escapeHtml(f.name)+'</span><small>'+fmtSize(f.size)+'</small></div>').join(''):'<div class="file-hint">No images selected yet.</div>';
+    if(!files.length){ list.innerHTML='<div class="file-hint">No images selected yet.</div>'; return; }
+    const total=files.reduce((n,f)=>n+(f.size||0),0);
+    list.innerHTML='<div class="image-list-head"><span><strong>'+files.length+'</strong> image'+(files.length===1?'':'s')+' · '+fmtSize(total)+'</span><button type="button" class="image-clear" data-clear>Clear all</button></div>'
+      +files.map((f,i)=>'<div class="image-file"><i class="fa-solid fa-image"></i><span title="'+escapeHtml(f.name)+'">'+escapeHtml(f.name)+'</span><small>'+fmtSize(f.size)+'</small><button type="button" class="image-file-remove" data-remove="'+i+'" aria-label="Remove '+escapeHtml(f.name)+'" title="Remove"><i class="fa-solid fa-xmark"></i></button></div>').join('');
+    const clr=list.querySelector('[data-clear]');
+    if(clr) clr.addEventListener('click',()=>{ files=[]; clearResult(); renderList(); if(live&&live.clear) live.clear(); });
+    list.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{
+      files.splice(Number(b.dataset.remove),1); clearResult(); renderList();
+      if(live){ if(files[0]) live.setSource(files[0]); else if(live.clear) live.clear(); }
+      if(cfg.onFiles&&files.length) cfg.onFiles(files,extra,get,live);
+    }));
   }
   renderList();
   if(cfg.autoFile && !files.length){
@@ -486,6 +509,15 @@ async function removeBg(im,w,h,tol,feather,seed){
 /* 1 — Compress IMAGE */
 INITERS['image-compress']=function(panel){
   const render=(ctx,w,h,im,get)=>{ ctx.clearRect(0,0,w,h); ctx.drawImage(im,0,0,w,h); };
+  const outType=(get,f)=>{
+    const fmt=get('cmpF');
+    if(fmt==='png') return 'image/png';
+    if(fmt==='webp') return 'image/webp';
+    if(fmt==='jpeg') return 'image/jpeg';
+    const ext=((f&&f.name)||'').split('.').pop().toLowerCase();
+    return ext==='png'?'image/png':ext==='webp'?'image/webp':'image/jpeg';
+  };
+  const outExt=(get,f)=>outType(get,f).split('/')[1].replace('jpeg','jpg');
   imageTool(panel,{button:'Compress images',zipName:'compressed_images',render,
     options:opts([
       presets([['80','Balanced'],['60','Smaller'],['92','Best quality']]),
@@ -507,14 +539,10 @@ INITERS['image-compress']=function(panel){
       bar.querySelector('.live-dims').textContent=cv.width+' × '+cv.height+extra;
     },
     fullSize:(im)=>({w:im.width,h:im.height}),
-    type:get=>get('cmpF')==='png'?'image/png':get('cmpF')==='webp'?'image/webp':'image/jpeg',
+    type:outType,
     quality:get=>Number(get('cmpQ'))/100,
-    name:(f,get)=>{
-      const fmt=get('cmpF');
-      const ext=fmt==='png'?'png':fmt==='webp'?'webp':(/\.(png|webp)$/i.test(f.name)?f.name.split('.').pop().toLowerCase():'jpg');
-      return outName(f,'-compressed',ext);
-    },
-    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:(im)=>({w:im.width,h:im.height}),render,type:get=>get('cmpF')==='png'?'image/png':get('cmpF')==='webp'?'image/webp':'image/jpeg',quality:get=>Number(get('cmpQ'))/100,name:(f)=>outName(f,'-compressed',get('cmpF')==='png'?'png':get('cmpF')==='webp'?'webp':'jpg')})
+    name:(f,get)=>outName(f,'-compressed',outExt(get,f)),
+    process:(files,get,panel)=>processAll(files,get,{panel,target:g=>g('cmpTarget'),fullSize:(im)=>({w:im.width,h:im.height}),render,type:outType,quality:g=>Number(g('cmpQ'))/100,name:(f,g)=>outName(f,'-compressed',outExt(g,f))})
   });
   bindPresets(panel,p=>{const q={Balanced:80,Smaller:60,'Best quality':92}[p];if(q)panel.querySelector('#cmpQ').value=q;});
 };
@@ -663,8 +691,8 @@ INITERS['image-crop']=function(panel){
     fullSize:(im)=>({w:im.width,h:im.height}),
     type:g=>g('cpF')==='png'?'image/png':g('cpF')==='webp'?'image/webp':'image/jpeg',
     quality:()=>0.94,
-    name:(f)=>outName(f,'-cropped','jpg'),
-    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:im=>({w:im.width,h:im.height}),render,type:g=>g('cpF')==='png'?'image/png':g('cpF')==='webp'?'image/webp':'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-cropped','jpg')})
+    name:(f,g)=>outName(f,'-cropped',g('cpF')==='png'?'png':g('cpF')==='webp'?'webp':'jpg'),
+    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:im=>({w:im.width,h:im.height}),render,type:g=>g('cpF')==='png'?'image/png':g('cpF')==='webp'?'image/webp':'image/jpeg',quality:()=>0.94,name:(f,g)=>outName(f,'-cropped',g('cpF')==='png'?'png':g('cpF')==='webp'?'webp':'jpg')})
   });
   bindPresets(panel,p=>{
     if(!ui||p==='free')return;
@@ -682,7 +710,7 @@ INITERS['image-crop']=function(panel){
 INITERS['image-to-jpg']=function(panel){
   const render=(ctx,w,h,im,get)=>{ctx.clearRect(0,0,w,h);ctx.fillStyle=get('ijBg')||'#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(im,0,0,w,h);};
   imageTool(panel,{button:'Convert to JPG',zipName:'converted_jpg',render,
-    options:opts([range('ijQ','Quality',30,98,92),color('ijBg','Transparent background','#ffffff')]),
+    options:opts([range('ijQ','Quality',30,98,92),color('ijBg','Background colour (fills transparency)','#ffffff')]),
     fullSize:im=>({w:im.width,h:im.height}),type:()=> 'image/jpeg',quality:g=>Number(g('ijQ'))/100,name:f=>outName(f,'','jpg'),
     process:(files,get,panel)=>processAll(files,get,{panel,fullSize:im=>({w:im.width,h:im.height}),render,type:()=> 'image/jpeg',quality:g=>Number(g('ijQ'))/100,name:f=>outName(f,'','jpg')})
   });
@@ -815,7 +843,7 @@ INITERS['photo-editor']=function(panel){
 
 /* 7 — Upscale Image */
 INITERS['image-upscale']=function(panel){
-  const AI_MODEL='https://huggingface.co/Heliosoph/realesrgan-onnx/resolve/main/realesr-general-x4v3.onnx';
+  const AI_MODEL=(window.__BASE_PATH__||'')+'assets/vendor/realesr-general-x4v3.onnx';
   const TILE=128,PAD=8,SCALE=4;
 
   function cropId(src,x,y,w,h){
@@ -828,7 +856,7 @@ INITERS['image-upscale']=function(panel){
   }
 
   async function aiRender(ctx,w,h,im,get){
-    setStatus(panel,'Loading AI model (about 5 MB on first use)…','info');
+    setStatus(panel,'Loading AI upscaler (bundled, ~4.6 MB)…','info');
     showProgress(panel,true);
     await ensureLib('ort');
     const ort=window.ort;
@@ -927,7 +955,7 @@ INITERS['image-upscale']=function(panel){
   imageTool(panel,{button:'Upscale images',zipName:'upscaled_images',render,
     previewSize:(im,get)=>{const f=Number(get('upF'))||2;const w=Math.min(MAX_PREVIEW,im.width*f);return {w:w,h:Math.round(im.height*f*w/(im.width*f))};},
     options:opts([
-      select('upEngine','Engine',[['quality','Fast (balanced)'],['ai','AI · Real-ESRGAN 4x (5 MB download)']]),
+      select('upEngine','Engine',[['quality','Fast (balanced)'],['ai','AI · Real-ESRGAN 4x (bundled, slower)']]),
       presets([['2','2x'],['3','3x'],['4','4x']]),
       select('upF','Scale factor',[['2','2x'],['3','3x'],['4','4x']]),
       select('upQ','Quality mode',[['quality','Balanced'],['detail','Sharpen detail'],['fast','Fast']]),
@@ -1076,7 +1104,7 @@ INITERS['image-watermark']=function(panel){
       if(pos==='tile'){for(let y=0;y<h;y+=fs*3)for(let x=0;x<w;x+=tw+fs*2){ctx.save();ctx.translate(x,y);ctx.rotate(-Math.PI/6);ctx.fillText(text,0,0);ctx.restore();}}
       else{
         const x=pos==='custom'?custom.x*w:(pos.indexOf('l')>=0?w*0.03:(pos==='c'?(w-tw)/2:w-tw-w*0.03));
-        const y=pos==='custom'?custom.y*h:(pos.indexOf('t')>=0?w*0.03:(pos==='c'?(h-fs)/2:h-fs-w*0.03));
+        const y=pos==='custom'?custom.y*h:(pos.indexOf('t')>=0?h*0.03:(pos==='c'?(h-fs)/2:h-fs-h*0.03));
         ctx.fillText(text,x,y);
       }
     }
@@ -1090,6 +1118,7 @@ INITERS['image-watermark']=function(panel){
       range('wmO','Opacity',5,100,45),
       select('wmPos','Position',[['br','Bottom right'],['bl','Bottom left'],['tr','Top right'],['tl','Top left'],['c','Center'],['tile','Tile'],['custom','Drag on preview']]),
       number('wmSize','Font size',36,10,200),color('wmColor','Colour','#ffffff'),
+      select('wmF','Output format',[['jpeg','JPG'],['png','PNG']]),
       advanced(range('wmScale','Image size (%)',5,60,20))
     ]),
     onFiles:(files,extra,get,live)=>{
@@ -1097,8 +1126,8 @@ INITERS['image-watermark']=function(panel){
       const move=e=>{if(get('wmPos')!=='custom')return;const b=cv.getBoundingClientRect();custom.x=(e.clientX-b.left)/b.width;custom.y=(e.clientY-b.top)/b.height;live.refresh();};
       cv.style.cursor='move';cv.addEventListener('pointermove',move);
     },
-    fullSize:im=>({w:im.width,h:im.height}),type:()=> 'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-watermarked','jpg'),
-    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:im=>({w:im.width,h:im.height}),render,type:()=> 'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-watermarked','jpg')})
+    fullSize:im=>({w:im.width,h:im.height}),type:g=>g('wmF')==='png'?'image/png':'image/jpeg',quality:()=>0.94,name:(f,g)=>outName(f,'-watermarked',g('wmF')==='png'?'png':'jpg'),
+    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:im=>({w:im.width,h:im.height}),render,type:g=>g('wmF')==='png'?'image/png':'image/jpeg',quality:()=>0.94,name:(f,g)=>outName(f,'-watermarked',g('wmF')==='png'?'png':'jpg')})
   });
   bindPresets(panel,p=>{const el=panel.querySelector('#wmPos');if(el)el.value=p;});
 };
@@ -1145,10 +1174,10 @@ INITERS['image-rotate']=function(panel){
   };
   imageTool(panel,{button:'Rotate images',zipName:'rotated_images',render,
     previewSize:(im,get)=>{const deg=Number(get('irotA'))||90;const swap=deg===90||deg===270;const w=Math.min(MAX_PREVIEW,swap?im.height:im.width);return {w:w,h:Math.round((swap?im.width:im.height)*w/(swap?im.height:im.width))};},
-    options:opts([presets([['90','90° ↻'],['180','180°'],['270','90° ↺']]),select('irotA','Rotation',[['90','90° clockwise'],['180','180°'],['270','90° counter-clockwise']])]),
+    options:opts([presets([['90','90° ↻'],['180','180°'],['270','90° ↺']]),select('irotA','Rotation',[['90','90° clockwise'],['180','180°'],['270','90° counter-clockwise']]),select('irotF','Output format',[['jpeg','JPG'],['png','PNG'],['webp','WebP']])]),
     fullSize:(im,get)=>{const deg=Number(get('irotA'))||90;const swap=deg===90||deg===270;return {w:swap?im.height:im.width,h:swap?im.width:im.height};},
-    type:()=> 'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-rotated','jpg'),
-    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:(im,g)=>{const deg=Number(g('irotA'))||90;const swap=deg===90||deg===270;return {w:swap?im.height:im.width,h:swap?im.width:im.height};},render,type:()=> 'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-rotated','jpg')})
+    type:g=>g('irotF')==='png'?'image/png':g('irotF')==='webp'?'image/webp':'image/jpeg',quality:()=>0.94,name:(f,g)=>outName(f,'-rotated',g('irotF')==='png'?'png':g('irotF')==='webp'?'webp':'jpg'),
+    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:(im,g)=>{const deg=Number(g('irotA'))||90;const swap=deg===90||deg===270;return {w:swap?im.height:im.width,h:swap?im.width:im.height};},render,type:g=>g('irotF')==='png'?'image/png':g('irotF')==='webp'?'image/webp':'image/jpeg',quality:()=>0.94,name:(f,g)=>outName(f,'-rotated',g('irotF')==='png'?'png':g('irotF')==='webp'?'webp':'jpg')})
   });
   bindPresets(panel,p=>{const el=panel.querySelector('#irotA');if(el)el.value=p;});
 };
@@ -1169,7 +1198,7 @@ INITERS['html-to-image']=function(panel){
     previewSize:(im,get)=>{const W=Math.max(100,Math.min(3000,Number(get('hiW'))||800)),H=Math.max(100,Math.min(3000,Number(get('hiH'))||600));const s=Math.min(1,MAX_PREVIEW/Math.max(W,H));return {w:Math.round(W*s),h:Math.round(H*s)};},
     options:opts([
       field('HTML','<textarea id="hiHtml" rows="5">&lt;h1 style="color:#E5322D"&gt;Hello!&lt;/h1&gt;&lt;p&gt;Live HTML preview.&lt;/p&gt;</textarea>'),
-      field('Canvas','<div class="dual"><input id="hiW" type="number" value="800" /><input id="hiH" type="number" value="600" /></div>'),
+      field('Canvas size (px)','<div class="dual"><input id="hiW" type="number" value="800" min="100" max="3000" aria-label="Width in pixels" /><input id="hiH" type="number" value="600" min="100" max="3000" aria-label="Height in pixels" /></div>'),
       select('hiF','Format',[['jpeg','JPG'],['png','PNG'],['svg','SVG']])
     ]),
     fullSize:(im,get)=>{const W=Math.max(100,Math.min(3000,Number(get('hiW'))||800)),H=Math.max(100,Math.min(3000,Number(get('hiH'))||600));return {w:W,h:H};},
@@ -1213,8 +1242,8 @@ INITERS['blur-face']=function(panel){
       ui.canvas.addEventListener('pointerup',()=>upd());
       upd();
     },
-    fullSize:im=>({w:im.width,h:im.height}),type:g=>g('bfF')==='png'?'image/png':'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-blurred','jpg'),
-    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:im=>({w:im.width,h:im.height}),render,type:g=>g('bfF')==='png'?'image/png':'image/jpeg',quality:()=>0.94,name:f=>outName(f,'-blurred','jpg')})
+    fullSize:im=>({w:im.width,h:im.height}),type:g=>g('bfF')==='png'?'image/png':'image/jpeg',quality:()=>0.94,name:(f,g)=>outName(f,'-blurred',g('bfF')==='png'?'png':'jpg'),
+    process:(files,get,panel)=>processAll(files,get,{panel,fullSize:im=>({w:im.width,h:im.height}),render,type:g=>g('bfF')==='png'?'image/png':'image/jpeg',quality:()=>0.94,name:(f,g)=>outName(f,'-blurred',g('bfF')==='png'?'png':'jpg')})
   });
 };
 window.OCIMG={decodeAny:decodeAny,prepareImage:prepareImage,toBlob:toBlob,canvas:canvas,deliverItems:deliverItems,outName:outName,makeLive:makeLive,imageTool:imageTool,processAll:processAll};

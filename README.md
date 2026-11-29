@@ -73,4 +73,4 @@ Self-hosted (with CDN + SRI fallback): pdf-lib, pdf.js, JSZip, FileSaver, docx, 
 
 ## License
 
-[MIT](LICENSE). Third-party libraries, the U²-Net-p background-removal model (Apache-2.0) and fonts retain their own licenses; see `assets/vendor/NOTICE.md` and `assets/fonts/`.
+[MIT](LICENSE). Third-party libraries, the U²-Net-p background-removal model (Apache-2.0), the Real-ESRGAN upscaler (BSD-3-Clause) and fonts retain their own licenses; see `assets/vendor/NOTICE.md` and `assets/fonts/`.
