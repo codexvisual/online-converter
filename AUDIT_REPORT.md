@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v66`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v67`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -194,6 +194,14 @@ Phase 7 is the current work.
 - Favicon Generator and Contact Sheet: added a live preview in the result area; the favicon
   preview follows the chosen background colour.
 - Image Border: added a PNG/WebP output format option so transparency is preserved.
+
+## Phase 12 — Redact / OCR / Translate
+
+- **Redact PDF**: “Find” now marks matching text on **all pages**, jumps to the first match and
+  avoids duplicate marks when run again; the “no matches” message no longer has a stray prefix.
+- **OCR PDF** and **Translate PDF**: stale extracted-text previews are cleared when a new file is
+  chosen, and pdf.js documents are released after processing. OCR’s loading message is no longer
+  styled as a success.
 
 ## Remaining risks
 

@@ -4263,7 +4263,7 @@ INITERS.redact = function(panel){
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
   const ed=document.createElement('div'); ed.className='pdf-editor'; ed.hidden=true;
-  ed.innerHTML='<div class="pdf-editor__bar"><div class="pdf-editor__nav"><button type="button" data-a="p"><i class="fa-solid fa-chevron-left"></i></button><span id="rdPage">Page 1</span><button type="button" data-a="n"><i class="fa-solid fa-chevron-right"></i></button></div><div class="pdf-editor__tools"><input id="rdFind" type="text" placeholder="Find text to redact..." style="padding:6px 8px;border:1px solid var(--border);border-radius:8px" /><button type="button" data-a="find"><i class="fa-solid fa-magnifying-glass"></i> Find</button><button type="button" data-a="c"><i class="fa-solid fa-eraser"></i> Clear boxes</button><label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="rdFlatten" checked /> Flatten (removes text)</label></div></div><div class="pdf-editor__stage" id="rdStage"><canvas id="rdCanvas"></canvas><div class="pdf-editor__layer" id="rdLayer"></div></div><p class="pdf-editor__tip">Drag on the page to draw a black redaction box</p>';
+  ed.innerHTML='<div class="pdf-editor__bar"><div class="pdf-editor__nav"><button type="button" data-a="p"><i class="fa-solid fa-chevron-left"></i></button><span id="rdPage">Page 1</span><button type="button" data-a="n"><i class="fa-solid fa-chevron-right"></i></button></div><div class="pdf-editor__tools"><input id="rdFind" type="text" placeholder="Find text (all pages)..." style="padding:6px 8px;border:1px solid var(--border);border-radius:8px" /><button type="button" data-a="find"><i class="fa-solid fa-magnifying-glass"></i> Find</button><button type="button" data-a="c"><i class="fa-solid fa-eraser"></i> Clear boxes</button><label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="rdFlatten" checked /> Flatten (removes text)</label></div></div><div class="pdf-editor__stage" id="rdStage"><canvas id="rdCanvas"></canvas><div class="pdf-editor__layer" id="rdLayer"></div></div><p class="pdf-editor__tip">Drag on the page to draw a black redaction box</p>';
   panel.insertBefore(ed,panel.querySelector('.status'));
   const stage=ed.querySelector('#rdStage'), canvas=ed.querySelector('#rdCanvas'), layer=ed.querySelector('#rdLayer');
   function drawBoxes(){
@@ -4288,6 +4288,7 @@ INITERS.redact = function(panel){
   }
   async function loadDoc(){
     try{
+      if(pdfDoc){ try{ await pdfDoc.destroy(); }catch(e){} }
       pdfDoc=await pdfjsLib.getDocument({data:new Uint8Array(await files[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise;
       total=pdfDoc.numPages; pageNum=1; boxes=[]; ed.hidden=false;
       await renderPage();
@@ -4332,22 +4333,27 @@ INITERS.redact = function(panel){
       if(!q){setStatus(panel,'Type text to find first.','error');return;}
       (async()=>{
         try{
-          const page=await pdfDoc.getPage(pageNum);
-          const base=page.getViewport({scale:1});
-          const tc=await page.getTextContent();
-          let n=0;
-          tc.items.forEach(it=>{
-            if(!it.str||it.str.toLowerCase().indexOf(q)<0)return;
-            const x=it.transform[4],y=it.transform[5];
-            const w=it.width||(it.str.length*(it.height||10)*0.5),h=it.height||10;
-            const sc=vp.width/base.width;
-            const bx=x*sc,by=(base.height-y-h)*sc,bw=w*sc,bh=h*sc;
-            boxes.push({page:pageNum,x:bx,y:by,w:bw,h:bh,
-              xr:bx/vp.width,yr:by/vp.height,wr:bw/vp.width,hr:bh/vp.height});
-            n++;
-          });
-          drawBoxes();
-          setStatus(panel,n?n+' match(es) marked on page '+pageNum:'. No matches on this page.',n?'success':'info');
+          boxes=boxes.filter(b=>!b.found);
+          let n=0, firstPage=0;
+          for(let pg=1;pg<=total;pg++){
+            const page=await pdfDoc.getPage(pg), base=page.getViewport({scale:1});
+            const tc=await page.getTextContent();
+            const sc=Math.min(1.6,Math.max(0.55,780/base.width));
+            const W=base.width*sc, H=base.height*sc;
+            tc.items.forEach(it=>{
+              if(!it.str||it.str.toLowerCase().indexOf(q)<0)return;
+              const x=it.transform[4],y=it.transform[5];
+              const w=it.width||(it.str.length*(it.height||10)*0.5),h=it.height||10;
+              const bx=x*sc,by=(base.height-y-h)*sc,bw=w*sc,bh=h*sc;
+              boxes.push({page:pg,x:bx,y:by,w:bw,h:bh,found:true,
+                xr:bx/W,yr:by/H,wr:bw/W,hr:bh/H});
+              if(!n) firstPage=pg;
+              n++;
+            });
+          }
+          if(n&&firstPage!==pageNum){ pageNum=firstPage; await renderPage(); }
+          else drawBoxes();
+          setStatus(panel,n?n+' match(es) marked across all '+total+' page(s).':'No matches found in this PDF.',n?'success':'info');
         }catch(e){friendlyError(panel,e);}
       })();
     }
@@ -4383,7 +4389,9 @@ INITERS.redact = function(panel){
           np.drawImage(img,{x:0,y:0,width:base.width,height:base.height});
           setProgress(panel,pno/src.numPages*100);
         }
-        offerDownload(panel,new Blob([await out.save()],{type:'application/pdf'}),'redacted.pdf');
+        const saved=await out.save();
+        try{ await src.destroy(); }catch(e){}
+        offerDownload(panel,new Blob([saved],{type:'application/pdf'}),'redacted.pdf');
         setStatus(panel,'Redacted '+boxes.length+' area(s) — pages flattened, no selectable text remains.','success');
       }else{
         const doc=await PDFDocument.load(new Uint8Array(await files[0].arrayBuffer()));
@@ -4467,7 +4475,10 @@ INITERS.ocr = function(panel){
   const list=document.createElement('div'); list.className='file-list';
   createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();}});
   panel.insertBefore(list,panel.querySelector('.status'));
-  function rerender(){ renderFileList(list,files,rerender); }
+  function rerender(){
+    renderFileList(list,files,rerender);
+    const p=panel.querySelector('.translate-preview'); if(p) p.hidden=true;
+  }
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML='<div class="field"><label for="ocrLang">Language</label><select id="ocrLang">'
@@ -4492,7 +4503,7 @@ INITERS.ocr = function(panel){
     const ctl=taskController(panel,btn); ctl.start();
     try{ setProgress(panel,5);
       await ensureLib('Tesseract');
-      setStatus(panel,'OCR is loading… the first run may take a moment.','success');
+      setStatus(panel,'OCR is loading… the first run may take a moment.','info');
       const lang=panel.querySelector('#ocrLang').value;
       const scale=parseFloat(panel.querySelector('#ocrScale').value)||1.8;
       const outMode=panel.querySelector('#ocrOut').value;
@@ -4513,6 +4524,7 @@ INITERS.ocr = function(panel){
         // Store this page's own rendered image before moving to the next page.
         extracted.push({n,w:base.width,h:base.height,scaleX:base.width/vp.width,jpg:canvas.toDataURL('image/jpeg',0.85),words:r.data.words||[],text:r.data.text||''});
       }
+      try{ await pdf.destroy(); }catch(e){}
       const allText=extracted.map(p=>'--- Page '+p.n+' ---\n'+p.text).join('\n\n');
       prev.hidden=false; prev.querySelector('#ocrPreview').value=allText;
       const {PDFDocument,StandardFonts}=PDFLib;
@@ -4562,7 +4574,10 @@ INITERS.translate = function(panel){
   const list=document.createElement('div'); list.className='file-list';
   createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();extract();}});
   panel.insertBefore(list,panel.querySelector('.status'));
-  function rerender(){ renderFileList(list,files,rerender); }
+  function rerender(){
+    renderFileList(list,files,rerender);
+    const p=panel.querySelector('.translate-preview'); if(p) p.hidden=true;
+  }
   rerender();
 
   const opts=document.createElement('div'); opts.className='options';
@@ -4608,6 +4623,7 @@ INITERS.translate = function(panel){
         rows.sort((a,b)=>b.y-a.y);
         parts.push(rows.map(r=>r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ').trim()).filter(Boolean).join('\n'));
       }
+      try{ await pdf.destroy(); }catch(e){}
       raw=parts.map(p=>p.trim()).filter(Boolean).join('\n\n');
       prev.hidden=!raw;
       prev.querySelector('#trText').value=raw;
