@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v74`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v75`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -285,6 +285,21 @@ All four groups verified at 390×844 with 0 console errors.
 - New Bangla strings cover the translation and text-export messages.
 - All 66 tools checked at 390×844: no horizontal overflow, all primary buttons reachable,
   0 console errors.
+
+## Phase 20 — footer refresh
+
+- Fixed a long-standing layout bug: the footer grid was declared with six columns for four
+  sections, leaving a third of the row empty. It now uses four columns on desktop, two on
+  tablets and one/two on phones.
+- The brand row now has three honest trust chips (100% free, No sign-up, Runs in your browser)
+  and a primary "Browse all 66 tools" call to action.
+- Added a "Report a problem" link, a GitHub source link and kept the language picker in a tidy
+  bottom bar. Fixed the language picker's white-on-white text in light mode.
+- Footer headings/links now include Image Studio, Split PDF and all image tools entry points.
+- The footer is generated once from `index.html` and reused by all 66 tool pages and the tools
+  hub, so it can no longer drift between pages.
+- New footer strings are translated in all five languages and keep their icons when the language
+  changes. Checked in light/dark mode at 1440px and 390px — no horizontal overflow.
 
 ## Remaining risks
 

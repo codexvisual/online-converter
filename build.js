@@ -4,6 +4,11 @@ const ROOT='C:/Users/Rahat/Desktop/Online Converter';
 const OUT=ROOT;
 const data=JSON.parse(fs.readFileSync(path.join(__dirname,'seo','tools-config.json'),'utf8'));
 
+// Reuse the home page footer on every generated page so the site stays in sync.
+// Tool pages declare <base href="../../">, so the home page's relative links resolve correctly.
+const HOME_SRC=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
+const SHARED_FOOTER=(HOME_SRC.match(/<footer class="footer">[\s\S]*?<\/footer>/)||[''])[0];
+
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
 // Shared, CSS-only navigation for static pages (no JS required).
@@ -112,7 +117,7 @@ ${staticHeader('assets/logo-small.png')}
 <script src="${base}js/app.js" defer></script>
 <script src="${base}js/image-tools.js" defer></script>
 <script src="${base}js/image-utils.js" defer></script>
-<footer class="footer"><div class="container"><div class="footer-copy">© 2026 Online Converter · Developed by <a href="https://filofa.com" target="_blank" rel="noopener">Filofa Technology</a> · <a href="${base}about/">About</a> · <a href="${base}contact/">Contact</a> · <a href="${base}privacy-policy/">Privacy</a> · <a href="${base}terms/">Terms</a></div></div></footer>
+${SHARED_FOOTER}
 </body>
 </html>`;
 }
@@ -160,7 +165,7 @@ ${staticHeader('assets/logo-small.png','tools/')}
 ${secs}
 <p><a href="./">← Back to home</a></p>
 </main>
-<footer class="footer"><div class="container"><div class="footer-copy">© 2026 Online Converter · Developed by <a href="https://filofa.com" target="_blank" rel="noopener">Filofa Technology</a> · <a href="${base}about/">About</a> · <a href="${base}contact/">Contact</a> · <a href="${base}privacy-policy/">Privacy</a> · <a href="${base}terms/">Terms</a></div></div></footer>
+${SHARED_FOOTER}
 </body>
 </html>`;
 }
