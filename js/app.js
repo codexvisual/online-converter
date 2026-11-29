@@ -3133,7 +3133,7 @@ INITERS['pdf-to-ppt'] = function(panel){
       const pptxBuf=await pptx.write({outputType:'arraybuffer'});
       offerDownload(panel,new Blob([pptxBuf],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}),'converted.pptx');
       setProgress(panel,100);
-      setStatus(panel,textMode?'Converted '+pages.length+' page(s) to editable slides.':'Converted '+pages.length+' page(s) to PowerPoint.',textMode?'info':'success');
+      setStatus(panel,textMode?'Converted '+pages.length+' page(s) to editable slides.':'Converted '+pages.length+' page(s) to PowerPoint.','success');
     }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });
@@ -4757,7 +4757,7 @@ INITERS.translate = function(panel){
 
   async function translateText(text,from,to,provider){
     const key=(provider||'auto')+'|'+from+'|'+to+'|'+text;
-    if(translationCache.has(key)) return translationCache.get(key);
+    if(translationCache.has(key)) return {text:translationCache.get(key),ok:true};
     let result=null;
     try{
       if(provider==='mymemory') throw new Error('skipped');
@@ -4780,9 +4780,11 @@ INITERS.translate = function(panel){
         if(t&&!/MYMEMORY WARNING|INVALID|QUERY LENGTH/i.test(t))result=t;
       }catch(e){}
     }
-    result=result||text;
-    if(result!==text) translationCache.set(key,result);
-    return result;
+    if(result){
+      if(result!==text) translationCache.set(key,result);
+      return {text:result,ok:true};
+    }
+    return {text,ok:false};
   }
 
   function hasConsent(){ try{ return sessionStorage.getItem('ocTranslateConsent')==='yes'; }catch(e){ return false; } }
@@ -4840,14 +4842,15 @@ INITERS.translate = function(panel){
     prev.querySelector('#trMeta').textContent='('+label(from)+' → '+label(to)+', '+flat.length+' segments)';
     showProgress(panel,true);
     setStatus(panel,'Translating live preview…','info');
-    let cursor=0, finished=0;
+    let cursor=0, finished=0, failed=0;
     async function worker(){
       while(cursor<flat.length&&my===job){
         const idx=cursor++;
         const item=flat[idx];
-        const text=await translateText(item.t,from,to,panel.querySelector('#trProvider').value||'auto');
+        const res=await translateText(item.t,from,to,panel.querySelector('#trProvider').value||'auto');
         if(my!==job)return;
-        done[item.gi][item.pi]=text;
+        if(!res.ok) failed++;
+        done[item.gi][item.pi]=res.text;
         finished++;
         const built=rebuild();
         outBox.value=built;
@@ -4858,7 +4861,17 @@ INITERS.translate = function(panel){
     await Promise.all([worker(),worker(),worker()]);
     if(my!==job)return;
     showProgress(panel,false);
-    setStatus(panel,'Live translation ready — choose a format and download.','success');
+    if(failed>=flat.length){
+      outBox.value='';
+      prev.querySelector('#trRight').textContent='';
+      setStatus(panel,'Translation service could not be reached. Nothing was changed — check your connection or try the MyMemory engine.','error');
+      return;
+    }
+    if(failed){
+      setStatus(panel,'Some segments could not be translated — the rest stay in the original language.','info');
+    }else{
+      setStatus(panel,'Live translation ready — choose a format and download.','success');
+    }
     if(runBtn) runBtn.innerHTML='<i class="fa-solid fa-rotate"></i> Translate again';
   }
 
@@ -4917,7 +4930,7 @@ INITERS.translate = function(panel){
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-download"></i> Download translation';
   btn.addEventListener('click',async()=>{
     const result=prev.querySelector('#trOut').value;
-    if(!result){setStatus(panel,'Upload a PDF with readable text first.','error');return;}
+    if(!result){setStatus(panel,'Translate the text first.','error');return;}
     try{
       showProgress(panel,true);
       const fmt=panel.querySelector('#trFmt').value;

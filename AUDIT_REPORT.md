@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v73`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v74`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -267,6 +267,24 @@ All four groups verified at 390×844 with 0 console errors.
   placeholders. Verified output text contains `Doc 1/2` and `Page 1`.
 - **Page numbers**: Roman numerals now work up to 99 (11 → `XI`) instead of stopping at X.
 - Checked 11 remaining tools at 390×844 — no horizontal overflow, all action buttons present.
+
+## Phase 19 — AI tensor layout and translation failures
+
+- **Remove background (AI)**: the U²-Net input tensor was filled interleaved (HWC) while the
+  tensor was declared NCHW, so the model received scrambled colour planes and produced a
+  near-random mask. The input is now written as three planar channels. A red circle on white
+  gives alpha 255 at the centre and 0 at all four corners.
+- **Upscale (AI / Real-ESRGAN)**: the same interleaved-vs-planar bug affected every tile. Fixed;
+  a 96×72 red/blue test upscaled to 192×144 keeps both colours and the white patch
+  (231,51,46 / 30,58,137 / 255,255,255).
+- **Translate PDF**: an unreachable endpoint (offline/CORS) no longer leaves the original text in
+  the output box presented as a translation. The output is cleared and a clear error is shown;
+  partial failures are reported as an info message. Verified with a simulated network failure and
+  a real Bengali translation.
+- **PDF to PowerPoint**: editable-slide output now reports success instead of info.
+- New Bangla strings cover the translation and text-export messages.
+- All 66 tools checked at 390×844: no horizontal overflow, all primary buttons reachable,
+  0 console errors.
 
 ## Remaining risks
 

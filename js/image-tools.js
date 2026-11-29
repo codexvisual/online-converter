@@ -897,9 +897,13 @@ INITERS['image-upscale']=function(panel){
       for(let x=0;x<sw;x+=step){
         const tw=Math.min(TILE,sw-x),th=Math.min(TILE,sh-y);
         const planes=new Float32Array(tw*th*3);
+        const ip=tw*th;
+        /* NCHW: three separate channel planes, not interleaved RGB. */
         for(let j=0;j<th;j++)for(let i=0;i<tw;i++){
-          const p=((y+j)*sw+(x+i))*4,k=(j*tw+i)*3;
-          planes[k]=src[p]/255;planes[k+1]=src[p+1]/255;planes[k+2]=src[p+2]/255;
+          const p=((y+j)*sw+(x+i))*4,k=j*tw+i;
+          planes[k]=src[p]/255;
+          planes[ip+k]=src[p+1]/255;
+          planes[2*ip+k]=src[p+2]/255;
         }
         const tensor=new ort.Tensor('float32',planes,[1,3,th,tw]);
         const feed={};feed[session.inputNames[0]]=tensor;
@@ -1006,10 +1010,11 @@ INITERS['remove-bg']=function(panel){
     const src=sc.getImageData(0,0,S,S).data;
     const planes=new Float32Array(S*S*3);
     const mean=[0.485,0.456,0.406],std=[0.229,0.224,0.225];
-    for(let i=0,j=0;i<S*S;i++,j+=3){
-      planes[j]=(src[i*4]/255-mean[0])/std[0];
-      planes[j+1]=(src[i*4+1]/255-mean[1])/std[1];
-      planes[j+2]=(src[i*4+2]/255-mean[2])/std[2];
+    /* NCHW layout: channel planes are stored back-to-back, not interleaved. */
+    for(let i=0;i<S*S;i++){
+      planes[i]=(src[i*4]/255-mean[0])/std[0];
+      planes[S*S+i]=(src[i*4+1]/255-mean[1])/std[1];
+      planes[2*S*S+i]=(src[i*4+2]/255-mean[2])/std[2];
     }
     const feed={};feed[session.inputNames[0]]=new ort.Tensor('float32',planes,[1,3,S,S]);
     const out=await session.run(feed);
@@ -1017,9 +1022,12 @@ INITERS['remove-bg']=function(panel){
     let mn=Infinity,mx=-Infinity;
     for(let i=0;i<d.length;i++){if(d[i]<mn)mn=d[i];if(d[i]>mx)mx=d[i];}
     const range=(mx-mn)||1;
+    /* The ONNX model already emits sigmoid probabilities in 0..1. Stretch only
+       raw-logit exports, otherwise confident masks get over-contrasted. */
+    const prob=mx<=1.5&&mn>=-0.5;
     const mask=new Uint8ClampedArray(S*S*4);
     for(let i=0;i<S*S;i++){
-      const v=Math.round(255*(d[i]-mn)/range);
+      const v=prob?Math.round(255*Math.max(0,Math.min(1,d[i]))):Math.round(255*(d[i]-mn)/range);
       mask[i*4]=mask[i*4+1]=mask[i*4+2]=v;mask[i*4+3]=255;
     }
     const mc=canvas(S,S);mc.getContext('2d').putImageData(new ImageData(mask,S,S),0,0);

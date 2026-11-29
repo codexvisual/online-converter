@@ -334,6 +334,13 @@
     'Second PDF': 'দ্বিতীয় PDF',
     'Click or drop': 'ক্লিক বা ড্র্যাগ করুন',
     'Find text (all pages)...': 'টেক্সট খুঁজুন (সব পেইজ)...',
+    'Translation service could not be reached. Nothing was changed — check your connection or try the MyMemory engine.': 'অনুবাদ সার্ভিসে পৌঁছানো যায়নি। কিছুই বদলানো হয়নি — ইন্টারনেট সংযোগ দেখুন অথবা MyMemory ইঞ্জিন বেছে নিন।',
+    'Some segments could not be translated — the rest stay in the original language.': 'কিছু অংশ অনুবাদ করা যায়নি — বাকিগুলো মূল ভাষাতেই আছে।',
+    'Translate the text first.': 'আগে টেক্সট অনুবাদ করুন।',
+    'Translation cancelled — nothing was sent.': 'অনুবাদ বাতিল — কিছুই পাঠানো হয়নি।',
+    'Enter header or footer text.': 'হেডার বা ফুটার টেক্সট লিখুন।',
+    'No readable text found — use OCR PDF first for scanned files.': 'পাঠযোগ্য টেক্সট পাওয়া যায়নি — স্ক্যান করা ফাইলের জন্য আগে OCR PDF ব্যবহার করুন।',
+    'No readable text found. Use OCR PDF first for scanned files.': 'পাঠযোগ্য টেক্সট পাওয়া যায়নি। স্ক্যান করা ফাইলের জন্য আগে OCR PDF ব্যবহার করুন।',
   };
   function tt(text) {
     return (lang === 'bn' && UI_BN[text]) ? UI_BN[text] : text;
