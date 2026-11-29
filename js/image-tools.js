@@ -785,7 +785,6 @@ INITERS['photo-editor']=function(panel){
 /* 7 — Upscale Image */
 INITERS['image-upscale']=function(panel){
   const AI_MODEL='https://huggingface.co/Heliosoph/realesrgan-onnx/resolve/main/realesr-general-x4v3.onnx';
-  const AI_WASM=(window.__BASE_PATH__||'')+'assets/vendor/';
   const TILE=128,PAD=8,SCALE=4;
 
   function cropId(src,x,y,w,h){
@@ -802,7 +801,7 @@ INITERS['image-upscale']=function(panel){
     showProgress(panel,true);
     await ensureLib('ort');
     const ort=window.ort;
-    ort.env.wasm.wasmPaths=AI_WASM;
+    ort.env.wasm.wasmPaths=new URL('assets/vendor/',document.baseURI).href;
     ort.env.wasm.numThreads=1;
     if(!window.__ocModelBuf){
       const res=await fetch(AI_MODEL,{mode:'cors'});
@@ -810,8 +809,7 @@ INITERS['image-upscale']=function(panel){
       window.__ocModelBuf=await res.arrayBuffer();
     }
     if(!window.__ocSessionPromise){
-      window.__ocSessionPromise=ort.InferenceSession.create(window.__ocModelBuf,{executionProviders:['webgpu','wasm']})
-        .catch(()=>ort.InferenceSession.create(window.__ocModelBuf,{executionProviders:['wasm']}));
+      window.__ocSessionPromise=ort.InferenceSession.create(window.__ocModelBuf,{executionProviders:['wasm']});
     }
     const session=await window.__ocSessionPromise;
     setStatus(panel,'Enhancing with Real-ESRGAN…','info');
@@ -913,17 +911,85 @@ INITERS['image-upscale']=function(panel){
 };
 
 INITERS['remove-bg']=function(panel){
+  /* U^2-Net p (Apache-2.0, xuebinqin/U-2-Net) runs on-device after a one-time
+     ~5 MB model download. The border flood-fill below is the offline fallback. */
+  const BG_MODEL=(window.__BASE_PATH__||'')+'assets/vendor/u2netp.onnx';
+  const aiCache=new WeakMap();
+  let aiWarned=false;
+  const S=320;
+  async function aiAlpha(im,w,h){
+    const hit=aiCache.get(im);
+    if(hit&&hit.w===w&&hit.h===h) return hit.alpha;
+    await ensureLib('ort');
+    const ort=window.ort;
+    ort.env.wasm.wasmPaths=new URL('assets/vendor/',document.baseURI).href;
+    ort.env.wasm.numThreads=1;
+    if(!window.__ocBgBuf){
+      setStatus(panel,'Loading background model (first use)…','info');
+      const res=await fetch(BG_MODEL,{mode:'cors'});
+      if(!res.ok) throw new Error('Model download failed ('+res.status+')');
+      window.__ocBgBuf=await res.arrayBuffer();
+    }
+    if(!window.__ocBgSession){
+      window.__ocBgSession=ort.InferenceSession.create(window.__ocBgBuf,{executionProviders:['wasm']});
+    }
+    const session=await window.__ocBgSession;
+    const small=canvas(S,S),sc=small.getContext('2d',{willReadFrequently:true});
+    sc.drawImage(im,0,0,S,S);
+    const src=sc.getImageData(0,0,S,S).data;
+    const planes=new Float32Array(S*S*3);
+    const mean=[0.485,0.456,0.406],std=[0.229,0.224,0.225];
+    for(let i=0,j=0;i<S*S;i++,j+=3){
+      planes[j]=(src[i*4]/255-mean[0])/std[0];
+      planes[j+1]=(src[i*4+1]/255-mean[1])/std[1];
+      planes[j+2]=(src[i*4+2]/255-mean[2])/std[2];
+    }
+    const feed={};feed[session.inputNames[0]]=new ort.Tensor('float32',planes,[1,3,S,S]);
+    const out=await session.run(feed);
+    const d=out[session.outputNames[0]].data;
+    let mn=Infinity,mx=-Infinity;
+    for(let i=0;i<d.length;i++){if(d[i]<mn)mn=d[i];if(d[i]>mx)mx=d[i];}
+    const range=(mx-mn)||1;
+    const mask=new Uint8ClampedArray(S*S*4);
+    for(let i=0;i<S*S;i++){
+      const v=Math.round(255*(d[i]-mn)/range);
+      mask[i*4]=mask[i*4+1]=mask[i*4+2]=v;mask[i*4+3]=255;
+    }
+    const mc=canvas(S,S);mc.getContext('2d').putImageData(new ImageData(mask,S,S),0,0);
+    const big=canvas(w,h),bc=big.getContext('2d',{willReadFrequently:true});
+    bc.imageSmoothingEnabled=true;bc.imageSmoothingQuality='high';
+    bc.drawImage(mc,0,0,w,h);
+    const alpha=bc.getImageData(0,0,w,h).data;
+    aiCache.set(im,{w,h,alpha});
+    return alpha;
+  }
   const render=async(ctx,w,h,im,get)=>{
     const tol=Number(get('bgTol'))||45, feather=Number(get('bgFeather'))||0;
-    const c=await removeBg(im,w,h,tol,feather);
-    ctx.clearRect(0,0,w,h);ctx.drawImage(c,0,0);
+    ctx.clearRect(0,0,w,h);ctx.drawImage(im,0,0,w,h);
+    if(get('bgMode')==='ai'){
+      try{
+        const alpha=await aiAlpha(im,w,h);
+        const idata=ctx.getImageData(0,0,w,h);
+        for(let i=0;i<w*h;i++) idata.data[i*4+3]=alpha[i*4];
+        ctx.putImageData(idata,0,0);
+      }catch(e){
+        if(!aiWarned){ setStatus(panel,'AI model unavailable — using fast background removal instead.','info'); aiWarned=true; }
+        const c=await removeBg(im,w,h,tol,feather);
+        ctx.clearRect(0,0,w,h);ctx.drawImage(c,0,0);
+      }
+    } else {
+      const c=await removeBg(im,w,h,tol,feather);
+      ctx.clearRect(0,0,w,h);ctx.drawImage(c,0,0);
+    }
     const bg=get('bgColor');
     if(bg&&bg!=='transparent'){ ctx.globalCompositeOperation='destination-over';ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over'; }
   };
   imageTool(panel,{button:'Remove background',zipName:'no_background',render,auto:true,
     options:opts([
+      select('bgMode','Method',[['ai','AI cutout (best quality)'],['fast','Fast (plain backgrounds)']]),
+      '<p class="file-hint">AI cutout runs on your device. The ~4.5 MB model is bundled; first use loads it locally. Nothing is uploaded.</p>',
       presets([['45','Auto remove'],['20','Fine edges'],['80','Aggressive']]),
-      range('bgTol','Tolerance',10,120,45),range('bgFeather','Edge smoothing',0,100,25),
+      range('bgTol','Tolerance (fast mode)',10,120,45),range('bgFeather','Edge smoothing',0,100,25),
       select('bgColor','Replace with',[['transparent','Transparent'],['#ffffff','White'],['#e5322d','Brand red'],['#1f2328','Dark']])
     ]),
     fullSize:im=>{const s=Math.min(1,2000/Math.max(im.width,im.height));return {w:Math.round(im.width*s),h:Math.round(im.height*s)};},

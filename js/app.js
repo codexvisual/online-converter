@@ -493,27 +493,29 @@ async function ensureCoreLibs(){
   }catch(e){ /* tools will surface a clear error when they need the library */ }
 }
 function ensureLib(name,ms=20000){
+  const libName=Object.keys(LIB_URLS).find(k=>k.toLowerCase()===String(name).toLowerCase())||name;
+  const loaded=()=>window[name]||window[libName];
   if(name==='pdfjsLib') pdfWorkerSetup();
-  if(window[name]) return Promise.resolve();
-  if(!libPromises[name]) libPromises[name]=new Promise((resolve,reject)=>{
-    const urls=Array.isArray(LIB_URLS[name])?LIB_URLS[name]:[LIB_URLS[name]];
+  if(loaded()) return Promise.resolve();
+  if(!libPromises[libName]) libPromises[libName]=new Promise((resolve,reject)=>{
+    const urls=Array.isArray(LIB_URLS[libName])?LIB_URLS[libName]:[LIB_URLS[libName]];
     let idx=0;
     const tryNext=()=>{
-      if(window[name]){ resolve(); return; }
-      if(idx>=urls.length){ delete libPromises[name]; reject(new Error('Could not load '+name+' library. Check your connection.')); return; }
+      if(loaded()){ resolve(); return; }
+      if(idx>=urls.length){ delete libPromises[libName]; reject(new Error('Could not load '+name+' library. Check your connection.')); return; }
       const sc=document.createElement('script');
       let done=false;
       const timer=setTimeout(()=>{ if(done)return; done=true; sc.onload=null; sc.onerror=null; try{sc.remove();}catch(e){} tryNext(); },ms);
       const cleanup=()=>{ done=true; clearTimeout(timer); sc.onload=null; sc.onerror=null; };
       sc.src=urls[idx++]; sc.async=true;
       if(LIB_SRI[sc.src]){ sc.integrity=LIB_SRI[sc.src]; sc.crossOrigin='anonymous'; }
-      sc.onload=()=>{ if(done)return; cleanup(); pdfWorkerSetup(); if(window[name]) resolve(); else { try{sc.remove();}catch(e){} tryNext(); } };
+      sc.onload=()=>{ if(done)return; cleanup(); pdfWorkerSetup(); if(loaded()) resolve(); else { try{sc.remove();}catch(e){} tryNext(); } };
       sc.onerror=()=>{ if(done)return; cleanup(); try{sc.remove();}catch(e){} tryNext(); };
       document.head.appendChild(sc);
     };
     tryNext();
   });
-  return libPromises[name];
+  return libPromises[libName];
 }
 const thumbCache=new WeakMap();
 function waitForCore(name,ms=12000){
