@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v69`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v70`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -221,6 +221,15 @@ Phase 7 is the current work.
 
 - **PDF to JPG/PNG** now shares a single pdf.js document between the live preview and conversion, preventing intermittent hangs when converting immediately after upload.
 - **PDF to JPG/PNG** now shares a single pdf.js document between the live preview and conversion, preventing intermittent hangs when converting immediately after upload.
+## Phase 15 — Bangla UI strings / mobile check
+
+- Added a small English→Bangla UI map (`tt()` in `i18n.js`) for the labels and status messages
+  introduced in the recent tool passes (dropzone, Clear buttons, password fields, page picker,
+  signature, clipboard fallbacks, etc.). `setStatus()` translates these automatically; tool
+  names/descriptions keep using the existing `t()` dictionary.
+- Verified at 390×844: home and the image-compress, merge, redact, protect, compare and
+  extract-pages pages have no horizontal overflow.
+
 ## Remaining risks
 
 - **Remove background / Upscale** use ONNX Runtime Web. The WASM backend needs `'wasm-unsafe-eval'` in CSP and ~11-21 MB of WASM assets on first use; both models are self-hosted. If the U²-Net model fails, Remove background falls back to the local flood fill; if Real-ESRGAN fails, Upscale falls back to balanced resampling.

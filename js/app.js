@@ -316,7 +316,7 @@ function offerDownload(panel,blob,name){
   toast('Ready: '+name,'success');
 }
 const STATUS_KEYS={"Add at least one PDF.": "st_0", "Cancelled — no download was generated.": "st_1", "Cancelled. No download generated.": "st_2", "Cancelling after the current file…": "st_3", "Cancelling after the current step…": "st_4", "Cannot remove every page.": "st_5", "Choose an angle first — click 90° left/right or drag the dial.": "st_6", "Converted slide text only — original layout is not preserved.": "st_7", "Converted to Markdown!": "st_8", "Converted to grayscale!": "st_9", "Converted — image-based PDF; text is not selectable.": "st_10", "Converted!": "st_11", "Converting slides…": "st_12", "Copy failed — select the text manually.": "st_13", "Could not read that file.": "st_14", "Create a signature first.": "st_15", "Done!": "st_16", "Drag on the page to mark areas to redact.": "st_17", "Drag the crop box to select the area.": "st_18", "Draw at least one redaction box.": "st_19", "Enter HTML first.": "st_20", "Enter a password.": "st_21", "Enter page numbers to extract.": "st_22", "Enter page numbers to remove.": "st_23", "Enter watermark text.": "st_24", "Flattened!": "st_25", "Form saved!": "st_26", "Live translation ready — choose a format and download.": "st_27", "Load a PDF first.": "st_28", "Loading PDF…": "st_29", "Maximum 20 files per batch. Remove some first.": "st_30", "Metadata loaded. Edit and apply.": "st_31", "Metadata saved!": "st_32", "Metadata stripped from a fresh copy of the original.": "st_33", "Need at least 2 files (PDF or images).": "st_34", "No readable text found — this PDF may be a scan. Use the OCR PDF tool first.": "st_35", "No readable text found. Use OCR PDF first for scanned files.": "st_36", "No text extracted.": "st_37", "No text to apply.": "st_38", "No valid pages in that range.": "st_39", "Not enough readable text to summarize.": "st_40", "Nothing to copy yet.": "st_41", "Nothing to summarize. Try OCR for scanned files.": "st_42", "OCR is loading… the first run may take a moment.": "st_43", "Order reset.": "st_44", "Overlay-only mode — text is still selectable underneath. Use Flatten for real redaction.": "st_45", "PDF loaded. Click any text to edit it, or click empty space to add new text.": "st_46", "Prepared for archiving. Not a certified PDF/A file.": "st_47", "Protected with permissions!": "st_48", "Reading PDF…": "st_49", "Run summarize first.": "st_50", "Select a DOCX first.": "st_51", "Select a PDF first.": "st_52", "Select a PPTX first.": "st_53", "Select an XLSX first.": "st_54", "Select an image.": "st_55", "Select both PDFs first.": "st_56", "Select images first.": "st_57", "Source and target language are the same.": "st_58", "Split complete!": "st_59", "This PDF appears to be damaged. Try the Repair PDF tool.": "st_60", "This file is password protected. Unlock it first — your original file is untouched.": "st_61", "Translating live preview…": "st_62", "Translation cancelled — nothing was sent.": "st_63", "Type text to find first.": "st_64", "Unlocked!": "st_65", "Upload a PDF with readable text first.": "st_66"};
-function setStatus(panel,msg,type){ if(STATUS_KEYS[msg]) msg=t(STATUS_KEYS[msg]); const el=panel.querySelector('.status'); if(type==='error') window.__ocLastError=msg; if(!el)return; el.textContent=msg; el.className='status show '+(type||''); if(type!=='error'){ const h=panel.querySelector('.error-hint'); if(h) h.remove(); } }
+function setStatus(panel,msg,type){ if(STATUS_KEYS[msg]) msg=t(STATUS_KEYS[msg]); else if(typeof tt==='function') msg=tt(msg); const el=panel.querySelector('.status'); if(type==='error') window.__ocLastError=msg; if(!el)return; el.textContent=msg; el.className='status show '+(type||''); if(type!=='error'){ const h=panel.querySelector('.error-hint'); if(h) h.remove(); } }
 function isEncryptedPdf(bytes){
   try{ return /\/Encrypt/.test(new TextDecoder('latin1').decode(bytes)); }catch(e){ return false; }
 }
@@ -417,9 +417,11 @@ function createDropzone(panel,{accept,multiple,onFiles,core=true,title,acceptLab
   dz.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); input.click(); } });
   const acceptLabel=label||(accept?accept.split(',').map(x=>x.trim().split('/').pop().toUpperCase()).join(', '):'any');
   const titleText=title||'Drop your PDF/Image here or click to upload';
+  const shownTitle=typeof tt==='function'?tt(titleText):titleText;
+  const shownAdd=typeof tt==='function'?tt(multiple?'Add more files':'Choose another file'):(multiple?'Add more files':'Choose another file');
   dz.dataset.title=titleText; dz.dataset.addLabel=multiple?'Add more files':'Choose another file';
   dz.innerHTML='<div class="dz-illustration" aria-hidden="true"><span class="dz-ill-file"><i class="fa-solid fa-file-lines"></i></span><span class="dz-ill-arrow"><i class="fa-solid fa-arrow-down"></i></span><span class="dz-ill-cloud"><i class="fa-solid fa-cloud-arrow-up"></i></span></div>'
-    +'<h3>'+escapeHtml(titleText)+'</h3><p>'+t('drop_supported')+' '+escapeHtml(acceptLabel)+' · '+t('privacy_notice')+'</p>';
+    +'<h3>'+escapeHtml(shownTitle)+'</h3><p>'+t('drop_supported')+' '+escapeHtml(acceptLabel)+' · '+t('privacy_notice')+'</p>';
   const input=document.createElement('input');
   input.type='file'; input.accept=accept||''; input.multiple=!!multiple; input.style.display='none';
   dz.appendChild(input);
@@ -748,7 +750,8 @@ function renderFileList(container,files,onChange,onRotate){
   if(dz){
     dz.classList.toggle('compact', files.length>0);
     const h3=dz.querySelector('h3');
-    if(h3) h3.textContent = files.length ? (dz.dataset.addLabel||'Add more files') : (dz.dataset.title||'Drop your PDF/Image here or click to upload');
+    const raw=files.length?(dz.dataset.addLabel||'Add more files'):(dz.dataset.title||'Drop your PDF/Image here or click to upload');
+    if(h3) h3.textContent = typeof tt==='function'?tt(raw):raw;
   }
 }
 
@@ -1656,8 +1659,8 @@ function packPages(pages){
    pages so a large PDF cannot freeze the tab. */
 function buildPagePicker(panel,file,inputId){
   const host=document.createElement('div'); host.className='page-picker';
-  host.innerHTML='<div class="page-picker-head"><span><strong>Select pages</strong> · <span class="page-picker-count">None selected</span></span>'
-    +'<span class="page-picker-tools"><button type="button" data-act="all">All</button><button type="button" data-act="none">None</button></span></div>'
+  host.innerHTML='<div class="page-picker-head"><span><strong>'+tt('Select pages')+'</strong> · <span class="page-picker-count">'+tt('None selected')+'</span></span>'
+    +'<span class="page-picker-tools"><button type="button" data-act="all">'+tt('All')+'</button><button type="button" data-act="none">'+tt('None')+'</button></span></div>'
     +'<div class="page-picker-grid"></div>';
   const before=panel.querySelector('.actions')||panel.querySelector('.status');
   panel.insertBefore(host,before);
@@ -1666,7 +1669,7 @@ function buildPagePicker(panel,file,inputId){
   const selected=new Set(); let total=0;
   const pages=()=>[...selected].sort((a,b)=>a-b);
   function paint(){
-    count.textContent=selected.size?selected.size+' selected':'None selected';
+    count.textContent=selected.size?selected.size+tt(' selected'):tt('None selected');
     grid.querySelectorAll('.page-card').forEach(c=>c.classList.toggle('sel',selected.has(Number(c.dataset.page))));
   }
   function syncInput(){ if(input) input.value=packPages(pages()); }
@@ -1728,7 +1731,7 @@ INITERS.compress = function(panel){
   panel.insertBefore(result,panel.querySelector('.status'));
   const lvlSel=panel.querySelector('#compLvl');
   const extremeHint=document.createElement('p'); extremeHint.className='file-hint'; extremeHint.hidden=true;
-  extremeHint.textContent='Extreme mode turns every page into an image: text will no longer be selectable or searchable.';
+  extremeHint.textContent=tt('Extreme mode turns every page into an image: text will no longer be selectable or searchable.');
   panel.insertBefore(extremeHint,panel.querySelector('.status'));
   function syncCompressFields(){
     const extreme=lvlSel.value==='extreme';
@@ -2304,9 +2307,9 @@ INITERS.protect = async function(panel){
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
-    <div class="field"><label for="protPwd">User password (to open)</label><div class="pwd-row"><input id="protPwd" type="password" /><button type="button" class="pwd-toggle" data-for="protPwd" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
-    <div class="field"><label for="protConfirm">Confirm password</label><input id="protConfirm" type="password" /></div>
-    <div class="field"><label for="protOwner">Owner password (optional)</label><div class="pwd-row"><input id="protOwner" type="password" placeholder="defaults to user password" /><button type="button" class="pwd-toggle" data-for="protOwner" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
+    <div class="field"><label for="protPwd">${tt('User password (to open)')}</label><div class="pwd-row"><input id="protPwd" type="password" /><button type="button" class="pwd-toggle" data-for="protPwd" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
+    <div class="field"><label for="protConfirm">${tt('Confirm password')}</label><input id="protConfirm" type="password" /></div>
+    <div class="field"><label for="protOwner">${tt('Owner password (optional)')}</label><div class="pwd-row"><input id="protOwner" type="password" placeholder="defaults to user password" /><button type="button" class="pwd-toggle" data-for="protOwner" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
     <div class="field"><label>Permissions</label>
       <div class="perm-grid">
         <label><input type="checkbox" id="permPrint" checked /> Print</label>
@@ -2375,7 +2378,7 @@ INITERS.unlock = async function(panel){
   rerender();
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
-    <div class="field"><label for="unlockPwd">Password</label><div class="pwd-row"><input id="unlockPwd" type="password" /><button type="button" class="pwd-toggle" data-for="unlockPwd" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>`;
+    <div class="field"><label for="unlockPwd">${tt('Password')}</label><div class="pwd-row"><input id="unlockPwd" type="password" /><button type="button" class="pwd-toggle" data-for="unlockPwd" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>`;
   panel.insertBefore(opts,panel.querySelector('.status'));
   opts.querySelector('.pwd-toggle').addEventListener('click',e=>{
     const input=panel.querySelector('#unlockPwd'), shown=input.type==='text';
@@ -2438,7 +2441,7 @@ INITERS.sign = function(panel){
     <div class="sig-image" id="sigImage" hidden>
       <input id="sigFile" type="file" accept="image/*" />
     </div>
-    <div class="sig-preview"><span>Preview:</span><img id="sigPreview" alt="Signature preview" /><button type="button" id="sigClearAll"><i class="fa-solid fa-trash-can"></i> Clear signature</button></div>`;
+    <div class="sig-preview"><span>Preview:</span><img id="sigPreview" alt="Signature preview" /><button type="button" id="sigClearAll"><i class="fa-solid fa-trash-can"></i> ${tt('Clear signature')}</button></div>`;
   panel.insertBefore(studio,panel.querySelector('.status'));
 
   const canvas=studio.querySelector('#sigCanvas');
@@ -3913,8 +3916,8 @@ INITERS.compare = function(panel){
   const wrap=document.createElement('div'); wrap.className='compare-wrap';
   wrap.innerHTML=`
     <div class="compare-drop">
-      <div class="dropzone" id="cd1"><i class="fa-solid fa-cloud-arrow-up"></i><h3>First PDF</h3><p>Click or drop</p><input type="file" accept="application/pdf" hidden></div>
-      <div class="dropzone" id="cd2"><i class="fa-solid fa-cloud-arrow-up"></i><h3>Second PDF</h3><p>Click or drop</p><input type="file" accept="application/pdf" hidden></div>
+      <div class="dropzone" id="cd1"><i class="fa-solid fa-cloud-arrow-up"></i><h3>${tt('First PDF')}</h3><p>${tt('Click or drop')}</p><input type="file" accept="application/pdf" hidden></div>
+      <div class="dropzone" id="cd2"><i class="fa-solid fa-cloud-arrow-up"></i><h3>${tt('Second PDF')}</h3><p>${tt('Click or drop')}</p><input type="file" accept="application/pdf" hidden></div>
     </div>
     <div class="options">
       <div class="field"><label for="cmpView">View</label><select id="cmpView"><option value="side">Side by side</option><option value="diff">Text diff</option></select></div>
@@ -4303,7 +4306,7 @@ INITERS.redact = function(panel){
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
   const ed=document.createElement('div'); ed.className='pdf-editor'; ed.hidden=true;
-  ed.innerHTML='<div class="pdf-editor__bar"><div class="pdf-editor__nav"><button type="button" data-a="p"><i class="fa-solid fa-chevron-left"></i></button><span id="rdPage">Page 1</span><button type="button" data-a="n"><i class="fa-solid fa-chevron-right"></i></button></div><div class="pdf-editor__tools"><input id="rdFind" type="text" placeholder="Find text (all pages)..." style="padding:6px 8px;border:1px solid var(--border);border-radius:8px" /><button type="button" data-a="find"><i class="fa-solid fa-magnifying-glass"></i> Find</button><button type="button" data-a="c"><i class="fa-solid fa-eraser"></i> Clear boxes</button><label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="rdFlatten" checked /> Flatten (removes text)</label></div></div><div class="pdf-editor__stage" id="rdStage"><canvas id="rdCanvas"></canvas><div class="pdf-editor__layer" id="rdLayer"></div></div><p class="pdf-editor__tip">Drag on the page to draw a black redaction box</p>';
+  ed.innerHTML='<div class="pdf-editor__bar"><div class="pdf-editor__nav"><button type="button" data-a="p"><i class="fa-solid fa-chevron-left"></i></button><span id="rdPage">Page 1</span><button type="button" data-a="n"><i class="fa-solid fa-chevron-right"></i></button></div><div class="pdf-editor__tools"><input id="rdFind" type="text" placeholder="'+tt('Find text (all pages)...')+'" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px" /><button type="button" data-a="find"><i class="fa-solid fa-magnifying-glass"></i> Find</button><button type="button" data-a="c"><i class="fa-solid fa-eraser"></i> Clear boxes</button><label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="rdFlatten" checked /> Flatten (removes text)</label></div></div><div class="pdf-editor__stage" id="rdStage"><canvas id="rdCanvas"></canvas><div class="pdf-editor__layer" id="rdLayer"></div></div><p class="pdf-editor__tip">Drag on the page to draw a black redaction box</p>';
   panel.insertBefore(ed,panel.querySelector('.status'));
   const stage=ed.querySelector('#rdStage'), canvas=ed.querySelector('#rdCanvas'), layer=ed.querySelector('#rdLayer');
   function drawBoxes(){

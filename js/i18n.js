@@ -296,6 +296,48 @@
     }
   };
 
+  /* Short UI strings added by the tool improvements. Full phrases are keyed by
+     their English source so setStatus() can translate them without new keys. */
+  const UI_BN = {
+    'Drop your images here or click to upload': 'আপনার ছবি এখানে ছেড়ে দিন অথবা আপলোড করতে ক্লিক করুন',
+    'Add more files': 'আরো ফাইল যোগ করুন',
+    'Choose another file': 'অন্য ফাইল বেছে নিন',
+    'Clear all': 'সব মুছুন',
+    'Clear': 'মুছুন',
+    'Clear signature': 'স্বাক্ষর মুছুন',
+    'Copy': 'কপি',
+    'Copy summary': 'সারাংশ কপি করুন',
+    'Select pages': 'পেইজ নির্বাচন করুন',
+    'None selected': 'কোনো পেইজ নেই',
+    'All': 'সব',
+    'None': 'কোনোটি নয়',
+    'Output preview': 'আউটপুট প্রিভিউ',
+    'Confirm password': 'পাসওয়ার্ড নিশ্চিত করুন',
+    'Show password': 'পাসওয়ার্ড দেখুন',
+    'Hide password': 'পাসওয়ার্ড লুকান',
+    'User password (to open)': 'ব্যবহারকারী পাসওয়ার্ড (খোলার জন্য)',
+    'Owner password (optional)': 'মালিকের পাসওয়ার্ড (ঐচ্ছিক)',
+    'Save as .txt': '.txt হিসেবে সেভ করুন',
+    'Signature cleared.': 'স্বাক্ষর মুছে গেছে।',
+    'Files cleared.': 'ফাইল মুছে গেছে।',
+    'Selection cleared.': 'নির্বাচন মুছে গেছে।',
+    'Passwords do not match.': 'পাসওয়ার্ড দুটি মিলছে না।',
+    'Select pages on the thumbnails or enter page numbers.': 'থাম্বনেলে পেইজ বাছুন অথবা পেইজ নম্বর লিখুন।',
+    'No matches found in this PDF.': 'এই PDF-এ কোনো ম্যাচ পাওয়া যায়নি।',
+    'Clipboard blocked - text selected, press Ctrl+C.': 'ক্লিপবোর্ড ব্লক — টেক্সট সিলেক্ট করা আছে, Ctrl+C চাপুন।',
+    'Clipboard blocked - select the table manually.': 'ক্লিপবোর্ড ব্লক — टেবল থেকে নিজে কপি করুন।',
+    'Extreme mode turns every page into an image: text will no longer be selectable or searchable.': 'এক্সট্রিম মোডে প্রতিটি পেইজ ছবিতে রূপান্তর হয়: টেক্সট আর সিলেক্ট বা সার্চ করা যাবে না।',
+    'Signature': 'স্বাক্ষর',
+    ' selected': ' নির্বাচিত',
+    'Password': 'পাসওয়ার্ড',
+    'First PDF': 'প্রথম PDF',
+    'Second PDF': 'দ্বিতীয় PDF',
+    'Click or drop': 'ক্লিক বা ড্র্যাগ করুন',
+    'Find text (all pages)...': 'টেক্সট খুঁজুন (সব পেইজ)...',
+  };
+  function tt(text) {
+    return (lang === 'bn' && UI_BN[text]) ? UI_BN[text] : text;
+  }
   const LANGS = ['en', 'bn', 'es', 'hi', 'ar'];
   let lang = 'en';
   try {
@@ -335,6 +377,7 @@
   }
   window.I18N = { DICTS: DICTS, LANGS: LANGS, get lang() { return lang; }, t: t, apply: apply, setLang: setLang };
   window.t = t;
+  window.tt = tt;
   window.applyI18n = apply;
   window.setLang = setLang;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

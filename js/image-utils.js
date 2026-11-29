@@ -30,7 +30,7 @@ function shell(panel,cfg){
     const bytes=files.reduce((n,f)=>n+(f.size||0),0);
     info.hidden=!files.length;
     info.innerHTML=files.length+' file'+(files.length===1?'':'s')+' · '+fmt(bytes)
-      +(files.length?' <button type="button" class="util-clear"><i class="fa-solid fa-xmark"></i> Clear</button>':'');
+      +(files.length?' <button type="button" class="util-clear"><i class="fa-solid fa-xmark"></i> '+tt('Clear')+'</button>':'');
     const b=info.querySelector('.util-clear');
     if(b) b.addEventListener('click',()=>{
       files=[]; result.innerHTML=''; clearDownload(panel); syncInfo();
@@ -77,7 +77,7 @@ INITERS['image-base64']=function(panel){
         window.__b64=r.result;
         const raw=String(r.result).split(',')[1]||'';
         result.innerHTML='<div class="util-stat">'+esc(f.name)+' · '+fmt(f.size)+' → ~'+fmt(String(r.result).length)+' of text</div><textarea id="b64Out" rows="7" readonly>'+esc(get('b64Mode')==='raw'?raw:r.result)+'</textarea><div class="file-hint">Click the text to select it, then press Copy Base64.</div>'
-          +'<div class="actions" style="margin-top:10px"><button type="button" class="btn btn-ghost" id="b64Save"><i class="fa-solid fa-file-arrow-down"></i> Save as .txt</button></div>';
+          +'<div class="actions" style="margin-top:10px"><button type="button" class="btn btn-ghost" id="b64Save"><i class="fa-solid fa-file-arrow-down"></i> '+tt('Save as .txt')+'</button></div>';
         result.querySelector('#b64Out').addEventListener('click',e=>e.target.select());
         result.querySelector('#b64Save').addEventListener('click',()=>downloadBlob(new Blob([String(r.result)],{type:'text/plain'}),(f.name.replace(/\.[^.]+$/,'')||'image')+'.b64.txt'));
       };r.readAsDataURL(f);
@@ -119,7 +119,7 @@ INITERS['base64-image']=function(panel){
 /* Image Color Picker */
 INITERS['image-color-picker']=function(panel){
   shell(panel,{button:'Analyse colours',multiple:false,
-    options:'<div class="field"><label>Picked colour</label><div class="pick-readout"><span class="pick-swatch"></span><code class="pick-hex">—</code><button type="button" class="pick-copy">Copy</button></div></div>',
+    options:'<div class="field"><label>Picked colour</label><div class="pick-readout"><span class="pick-swatch"></span><code class="pick-hex">—</code><button type="button" class="pick-copy">'+tt('Copy')+'</button></div></div>',
     onFiles:(files,result,get)=>{
       (async()=>{
         const im=await decodeAny(files[0]);
@@ -171,7 +171,7 @@ INITERS['image-metadata']=function(panel){
           lines.push(f.name+'\t'+(f.type||'unknown')+'\t'+fmt(f.size)+'\t'+dims);
         }
         result.innerHTML='<div class="table-wrap"><table class="util-table"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Dimensions</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><div class="file-hint">Re-encoding through canvas removes embedded EXIF/IPTC metadata.</div>'
-          +'<div class="actions" style="margin-top:10px"><button type="button" class="btn btn-ghost" id="mdCopy"><i class="fa-solid fa-copy"></i> Copy summary</button></div>';
+          +'<div class="actions" style="margin-top:10px"><button type="button" class="btn btn-ghost" id="mdCopy"><i class="fa-solid fa-copy"></i> '+tt('Copy summary')+'</button></div>';
         result.querySelector('#mdCopy').addEventListener('click',async()=>{
           setStatus(panel,await copyText(lines.join('\n'))?'Summary copied.':'Clipboard blocked - select the table manually.','info');
         });

@@ -225,7 +225,7 @@ function imageTool(panel,cfg){
   function renderList(){
     if(!files.length){ list.innerHTML='<div class="file-hint">No images selected yet.</div>'; return; }
     const total=files.reduce((n,f)=>n+(f.size||0),0);
-    list.innerHTML='<div class="image-list-head"><span><strong>'+files.length+'</strong> image'+(files.length===1?'':'s')+' · '+fmtSize(total)+'</span><button type="button" class="image-clear" data-clear>Clear all</button></div>'
+    list.innerHTML='<div class="image-list-head"><span><strong>'+files.length+'</strong> image'+(files.length===1?'':'s')+' · '+fmtSize(total)+'</span><button type="button" class="image-clear" data-clear>'+tt('Clear all')+'</button></div>'
       +files.map((f,i)=>'<div class="image-file"><i class="fa-solid fa-image"></i><span title="'+escapeHtml(f.name)+'">'+escapeHtml(f.name)+'</span><small>'+fmtSize(f.size)+'</small><button type="button" class="image-file-remove" data-remove="'+i+'" aria-label="Remove '+escapeHtml(f.name)+'" title="Remove"><i class="fa-solid fa-xmark"></i></button></div>').join('');
     const clr=list.querySelector('[data-clear]');
     if(clr) clr.addEventListener('click',()=>{ files=[]; clearResult(); renderList(); if(live&&live.clear) live.clear(); });
