@@ -122,7 +122,7 @@ Phase 7 is the current work.
 - Added a **Magic wand** method to Remove background: click any background colour in the preview and only that connected area is erased (tolerance/feather apply); the AI cutout stays the default and the plain-background flood fill is still available.
 - Fixed the header **PDF tools → Search tools** box: tiles are now looked up by `data-tool-id`, so typing filters the menu instead of leaving all 66 tiles visible; a “No matching tools” hint appears when nothing matches.
 - Remove background now processes images **automatically on upload** (button remains for re-running). The default method is an on-device U^2-Net-p cutout using a self-hosted 4.7 MB Apache-2.0 ONNX model (no upload); a border-connected flood fill remains as an offline fallback and as a selectable fast mode for plain backgrounds.
-- `sw.js` cache bumped to `oc-shell-v77`; viewport, a11y and console audits show no duplicate
+- `sw.js` cache bumped to `oc-shell-v78`; viewport, a11y and console audits show no duplicate
   IDs, unlabeled buttons, missing alt text or horizontal overflow.
 
 ---
@@ -303,6 +303,22 @@ All four groups verified at 390×844 with 0 console errors.
 - GitHub source link/icon removed from the footer on request; the rest of the bottom bar is unchanged.
 - Feedback dialog: the technical details block (tool, page, email, user agent, last error) is now
   hidden in the UI but is still included in the emailed and copied report.
+
+## Phase 21 — PDF to Word fixes
+
+- **Scanned PDFs were misdetected as text PDFs**: the internal `--- Page N ---` markers were
+  counted as extracted text. Detection now looks at actual text lines. Empty PDFs get a clear
+  “looks scanned — use OCR PDF, or choose pages as images” error with an OCR shortcut.
+- **New output option**: `DOCX — pages as images (scans; text not editable)` renders every selected
+  page to a PNG and embeds it in the Word file. Verified the DOCX contains `word/media/*.png`.
+- **No silent format downgrade**: if the Word library cannot load, the tool now reports the error
+  instead of quietly handing out a `.txt` file.
+- **Table detection fixed**: "Smart" layout searched for double spaces that `extractLines()` had
+  already collapsed, so tables were never created. It now groups text items by their original x
+  positions; a test table produced a real `<w:tbl>` in the DOCX.
+- New Bangla strings cover the scan, library and image-mode messages.
+- Verified at 390×844: text PDF → DOCX with table, scanned PDF → image DOCX, TXT/MD on a scan →
+  clear error, 0 console errors.
 
 ## Remaining risks
 

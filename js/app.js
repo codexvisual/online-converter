@@ -2785,7 +2785,7 @@ INITERS['pdf-to-word'] = function(panel){
   const opts=document.createElement('div'); opts.className='options';
   opts.innerHTML=`
     <div class="field"><label>Output format</label>
-      <select id="wFmt"><option value="docx">DOCX (Word)</option><option value="txt">Plain text (TXT)</option><option value="md">Markdown (MD)</option></select></div>
+      <select id="wFmt"><option value="docx">DOCX (Word)</option><option value="images">DOCX — pages as images (scans; text not editable)</option><option value="txt">Plain text (TXT)</option><option value="md">Markdown (MD)</option></select></div>
     <div class="field"><label>Layout</label>
       <select id="wLay"><option value="smart" selected>Smart (headings + tables)</option><option value="preserve">Preserve layout (line by line)</option><option value="flow">Flow (paragraphs)</option></select></div>
     <div class="field"><label for="wPages">Pages (blank = all)</label><input id="wPages" placeholder="1,3,5-7" /></div>
@@ -2825,9 +2825,15 @@ INITERS['pdf-to-word'] = function(panel){
         txt += '--- Page '+(i+1)+' ---\n'+lines.map(l=>l.text).join('\n')+'\n\n';
       }
       fullText=txt;
-      preview.hidden=false;
+      const hasText=cachedPages.some(pg=>pg.lines.some(l=>l.text.trim()));
+      preview.hidden=!hasText;
       preview.querySelector('#wPreview').value=linesToText(cachedPages[0]||{lines:[]});
-      setStatus(panel,'Extracted '+cachedPages.length+' page(s). Choose options and convert.','success');
+      if(!hasText){
+        setStatus(panel,'No readable text found — this PDF looks scanned. Use OCR PDF, or choose “pages as images” below.','error');
+        showErrorHint(panel,'ocr','Open OCR PDF');
+      }else{
+        setStatus(panel,'Extracted '+cachedPages.length+' page(s). Choose options and convert.','success');
+      }
     }catch(e){ friendlyError(panel,e); }
     finally{ extractJob=null; }
     })();
@@ -2852,15 +2858,23 @@ INITERS['pdf-to-word'] = function(panel){
       const txt=r.texts.map(t=>t.text).join(' ').replace(/\s+/g,' ').trim();
       const sizes=r.texts.map(t=>t.size);
       const avg=sizes.length?sizes.reduce((a,b)=>a+b,0)/sizes.length:12;
-      return {text:txt,size:Math.round(avg),bold:r.texts.some(t=>t.bold),italic:r.texts.some(t=>t.italic),xs:r.texts.map(t=>Math.round(t.x))};
+      const parts=[]; let cur='';
+      r.texts.forEach((t,idx)=>{
+        if(idx && t.x-r.texts[idx-1].x>45){ if(cur.trim())parts.push(cur.trim()); cur=''; }
+        cur+=(cur?' ':'')+t.text;
+      });
+      if(cur.trim())parts.push(cur.trim());
+      return {text:txt,size:Math.round(avg),bold:r.texts.some(t=>t.bold),italic:r.texts.some(t=>t.italic),xs:r.texts.map(t=>Math.round(t.x)),parts};
     }).filter(l=>l.text);
   }
   function detectTables(lines){
     const blocks=[]; let cur=[];
-    const flush=()=>{ if(cur.length>=2) blocks.push({start:cur[0].i,end:cur[cur.length-1].i,rows:cur.map(l=>l.text.split(/\s{2,}|\t/).filter(Boolean))}); cur=[]; };
+    const flush=()=>{ if(cur.length>=2) blocks.push({start:cur[0].i,end:cur[cur.length-1].i,rows:cur.map(l=>(l.parts&&l.parts.length>1)?l.parts:[l.text])}); cur=[]; };
     lines.forEach((l,i)=>{
-      const cols=l.xs.filter((x,k)=>k===0||x-l.xs[k-1]>30).length;
-      const looksTable=cols>=2 && /\s{2,}|\t/.test(l.text);
+      /* Text is joined with single spaces, so detect columns from the original
+         x positions instead of looking for double spaces that no longer exist. */
+      const gaps=l.xs.slice(1).map((x,k)=>x-l.xs[k]);
+      const looksTable=gaps.some(g=>g>45) && l.parts && l.parts.length>1;
       if(looksTable) cur.push({...l,i});
       else flush();
     });
@@ -2886,7 +2900,7 @@ INITERS['pdf-to-word'] = function(panel){
   btn.addEventListener('click', async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
     if(!cachedPages.length) await extract();
-    if(!cachedPages.length){setStatus(panel,'No text extracted.','error');return;}
+    if(!cachedPages.length){setStatus(panel,'No pages found — check the page range.','error');return;}
     try{
       showProgress(panel,true);
       const fmt=panel.querySelector('#wFmt').value;
@@ -2894,10 +2908,16 @@ INITERS['pdf-to-word'] = function(panel){
       const pn=panel.querySelector('#wPn').value==='yes';
       const fontSel=panel.querySelector('#wFont').value;
       const threshold=parseInt(panel.querySelector('#wHead').value)||16;
-      if(fmt==='docx') await ensureLib('docx');
+      if(fmt==='docx'||fmt==='images') await ensureLib('docx');
+      if((fmt==='docx'||fmt==='images')&&!window.docx)
+        throw new Error('The Word library could not load. Check your connection and try again.');
+      const noText='No readable text found — use OCR PDF, or choose “pages as images”.';
+      const readable=()=>cachedPages.some(pg=>pg.lines.some(l=>l.text.trim()));
       if(fmt==='txt'){
+        if(!readable()) throw new Error(noText);
         offerDownload(panel,new Blob([fullText],{type:'text/plain'}),'converted.txt');
       } else if(fmt==='md'){
+        if(!readable()) throw new Error(noText);
         const md=cachedPages.map(pg=>{
           let s='## Page '+pg.page+'\n\n';
           if(layout==='preserve') s+=pg.lines.map(l=>l.text).join('\n\n');
@@ -2910,7 +2930,30 @@ INITERS['pdf-to-word'] = function(panel){
           return s;
         }).join('\n\n---\n\n');
         offerDownload(panel,new Blob([md],{type:'text/markdown'}),'converted.md');
-      } else if(window.docx){
+      } else if(fmt==='images'){
+        const {Document,Packer,Paragraph,TextRun,PageBreak,ImageRun}=window.docx;
+        if(!ImageRun) throw new Error('This Word library build cannot embed images. Use OCR PDF instead.');
+        const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await files[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise;
+        const children=[];
+        for(const [pi,pg] of cachedPages.entries()){
+          const page=await pdf.getPage(pg.page);
+          const vp=page.getViewport({scale:1.5});
+          const cv=document.createElement('canvas');
+          cv.width=Math.max(1,Math.round(vp.width)); cv.height=Math.max(1,Math.round(vp.height));
+          await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+          const blob=await new Promise(res=>cv.toBlob(res,'image/png'));
+          if(!blob) throw new Error('Could not render page '+pg.page+'.');
+          const data=new Uint8Array(await blob.arrayBuffer());
+          const fit=Math.min(1,620/cv.width);
+          children.push(new Paragraph({children:[new ImageRun({data,transformation:{width:Math.max(1,Math.round(cv.width*fit)),height:Math.max(1,Math.round(cv.height*fit))}})]}));
+          if(pn) children.push(new Paragraph({children:[new TextRun('— Page '+pg.page+' —')]}));
+          if(pi<cachedPages.length-1) children.push(new Paragraph({children:[new PageBreak()]}));
+          setProgress(panel,15+80*(pi+1)/cachedPages.length);
+        }
+        try{ await pdf.destroy(); }catch(e){}
+        const blob=await Packer.toBlob(new Document({sections:[{children}]}));
+        offerDownload(panel,blob,'converted.docx');
+      } else {
         const {Document,Packer,Paragraph,TextRun,PageBreak,Table,TableRow,TableCell}=window.docx;
         const fontMap={default:undefined,serif:'Times New Roman',mono:'Courier New'};
         const fn=fontMap[fontSel];
@@ -2937,11 +2980,9 @@ INITERS['pdf-to-word'] = function(panel){
         const doc=new Document({sections:[{children}]});
         const blob=await Packer.toBlob(doc);
         offerDownload(panel,blob,'converted.docx');
-      } else {
-        offerDownload(panel,new Blob([fullText],{type:'text/plain'}),'converted.txt');
       }
       setProgress(panel,100);
-      setStatus(panel,'Converted '+cachedPages.length+' page(s)!','success');
+      setStatus(panel,fmt==='images'?'Converted pages as images — text is not editable.':'Converted '+cachedPages.length+' page(s)!','success');
     }catch(e){friendlyError(panel,e);}
     finally{showProgress(panel,false);}
   });

@@ -346,6 +346,12 @@
     'Enter header or footer text.': 'হেডার বা ফুটার টেক্সট লিখুন।',
     'No readable text found — use OCR PDF first for scanned files.': 'পাঠযোগ্য টেক্সট পাওয়া যায়নি — স্ক্যান করা ফাইলের জন্য আগে OCR PDF ব্যবহার করুন।',
     'No readable text found. Use OCR PDF first for scanned files.': 'পাঠযোগ্য টেক্সট পাওয়া যায়নি। স্ক্যান করা ফাইলের জন্য আগে OCR PDF ব্যবহার করুন।',
+    'No readable text found — this PDF looks scanned. Use OCR PDF, or choose “pages as images” below.': 'পাঠযোগ্য টেক্সট পাওয়া যায়নি — এই PDF স্ক্যান করা মনে হচ্ছে। OCR PDF ব্যবহার করুন অথবা নিচে “pages as images” বেছে নিন।',
+    'No readable text found — use OCR PDF, or choose “pages as images”.': 'পাঠযোগ্য টেক্সট পাওয়া যায়নি — OCR PDF ব্যবহার করুন অথবা “pages as images” বেছে নিন।',
+    'No pages found — check the page range.': 'কোনো পেইজ পাওয়া যায়নি — পেইজ রেঞ্জ দেখুন।',
+    'The Word library could not load. Check your connection and try again.': 'Word লাইব্রেরি লোড করা যায়নি। সংযোগ দেখুন আবার চেষ্টা করুন।',
+    'This Word library build cannot embed images. Use OCR PDF instead.': 'এই Word লাইব্রেরিতে ছবি ঢোকানো যায় না। পরিবর্তে OCR PDF ব্যবহার করুন।',
+    'Converted pages as images — text is not editable.': 'পেইজগুলো ছবি হিসেবে কনভার্ট করা হয়েছে — টেক্সট এডিট করা যাবে না।',
   };
   function tt(text) {
     return (lang === 'bn' && UI_BN[text]) ? UI_BN[text] : text;
