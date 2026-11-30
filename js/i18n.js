@@ -353,6 +353,9 @@
     'This Word library build cannot embed images. Use OCR PDF instead.': 'এই Word লাইব্রেরিতে ছবি ঢোকানো যায় না। পরিবর্তে OCR PDF ব্যবহার করুন।',
     'Converted pages as images — text is not editable.': 'পেইজগুলো ছবি হিসেবে কনভার্ট করা হয়েছে — টেক্সট এডিট করা যাবে না।',
     'Pages-as-images mode is limited to 100 pages. Convert a smaller page range first.': 'Pages-as-images মোডে সর্বোচ্চ ১০০ পেইজ। আগে ছোট পেইজ রেঞ্জ দিয়ে কনভার্ট করুন।',
+    'Use page images': 'পেইজের ছবি ব্যবহার করুন',
+    'No readable text found — this PDF looks scanned. Choose “page images” and convert again, or use OCR PDF first.': 'পাঠযোগ্য টেক্সট পাওয়া যায়নি — এই PDF স্ক্যান করা মনে হচ্ছে। “পেইজের ছবি” বেছে নিয়ে আবার কনভার্ট করুন অথবা আগে OCR PDF ব্যবহার করুন।',
+    'The PowerPoint library could not load. Check your connection and try again.': 'PowerPoint লাইব্রেরি লোড করা যায়নি। সংযোগ দেখুন আবার চেষ্টা করুন।',
   };
   function tt(text) {
     return (lang === 'bn' && UI_BN[text]) ? UI_BN[text] : text;

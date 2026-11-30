@@ -3337,6 +3337,7 @@ INITERS['pdf-to-excel'] = function(panel){
 /* ---------- PDF TO PPT ---------- */
 INITERS['pdf-to-ppt'] = function(panel){
   let files=[];
+  let busy=false;
   const list=document.createElement('div'); list.className='file-list';
   createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{files=[f[0]];rerender();}});
   panel.insertBefore(list,panel.querySelector('.status'));
@@ -3351,68 +3352,149 @@ INITERS['pdf-to-ppt'] = function(panel){
   panel.insertBefore(opts,panel.querySelector('.status'));
   const actions=document.createElement('div'); actions.className='actions';
   const btn=document.createElement('button'); btn.className='btn btn-primary'; btn.innerHTML='<i class="fa-solid fa-file-powerpoint"></i> Convert to PowerPoint';
+  /* Group pdf.js runs into visual lines; kerning-split runs must not become
+     separate, overlapping text boxes on the slide. */
+  function pptLines(items){
+    const its=[];
+    for(const it of items){
+      if(!it.str||!it.str.trim()) continue;
+      const tr=it.transform||[1,0,0,1,0,0];
+      const size=Math.max(6,Math.hypot(tr[2],tr[3])||it.height||10);
+      const str=it.str.replace(/\uFB00/g,'ff').replace(/\uFB01/g,'fi').replace(/\uFB02/g,'fl')
+        .replace(/\uFB03/g,'ffi').replace(/\uFB04/g,'ffl').replace(/[\u00AD\u200B-\u200D\uFEFF]/g,'');
+      if(!str.trim()) continue;
+      its.push({x:tr[4],y:tr[5],size:size,w:Math.max(0,it.width||str.length*size*0.5),text:str,
+        bold:/bold/i.test(it.fontName||''),italic:/italic|oblique/i.test(it.fontName||'')});
+    }
+    const rows=[];
+    for(const it of its.slice().sort((a,b)=>b.y-a.y||a.x-b.x)){
+      let row=rows.find(r=>Math.abs(r.y-it.y)<=Math.max(r.size,it.size)*0.55);
+      if(!row){ row={y:it.y,size:it.size,items:[]}; rows.push(row); }
+      row.items.push(it);
+      if(it.size>row.size) row.size=it.size;
+    }
+    rows.sort((a,b)=>b.y-a.y);
+    const lines=[];
+    for(const row of rows){
+      const sorted=row.items.slice().sort((a,b)=>a.x-b.x);
+      /* A wide gap is a second column or a table cell, not a word space. */
+      const segments=[]; let seg=[];
+      for(const it of sorted){
+        if(seg.length){
+          const prev=seg[seg.length-1];
+          if(it.x-(prev.x+prev.w)>Math.max(12,Math.min(prev.size,it.size)*1.7)){ segments.push(seg); seg=[]; }
+        }
+        seg.push(it);
+      }
+      if(seg.length) segments.push(seg);
+      for(const items of segments){
+        let text='',prev=null,minX=Infinity,maxX=-Infinity;
+        for(const it of items){
+          const gap=prev?it.x-(prev.x+prev.w):0;
+          if(prev&&gap>Math.max(0.6,Math.min(prev.size,it.size)*0.14)&&!/\s$/.test(text)&&!/^\s/.test(it.text)) text+=' ';
+          text+=it.text;
+          if(it.x<minX) minX=it.x;
+          if(it.x+it.w>maxX) maxX=it.x+it.w;
+          prev=it;
+        }
+        text=text.replace(/\s+/g,' ').trim();
+        if(!text) continue;
+        lines.push({text:text,x:minX,y:row.y,w:Math.max(0,maxX-minX),size:row.size,
+          bold:items.some(i=>i.bold),italic:items.some(i=>i.italic)});
+      }
+    }
+    return lines;
+  }
+  function showImageHint(panel){
+    let box=panel.querySelector('.ppt-mode-hint');
+    if(!box){
+      box=document.createElement('div'); box.className='error-hint ppt-mode-hint';
+      box.innerHTML='<a href="#"><i class="fa-solid fa-wrench"></i> '+tt('Use page images')+'</a>';
+      panel.insertBefore(box,panel.querySelector('.status'));
+      box.querySelector('a').addEventListener('click',e=>{
+        e.preventDefault(); panel.querySelector('#ptMode').value='image'; btn.click();
+      });
+    }
+  }
   btn.addEventListener('click', async()=>{
     if(!files.length){setStatus(panel,'Select a PDF first.','error');return;}
+    if(busy) return;
+    busy=true; btn.disabled=true;
+    let pdf=null;
     try{
       showProgress(panel,true); setProgress(panel,8);
       const bytes=new Uint8Array(await files[0].arrayBuffer());
-      const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
+      if(isEncryptedPdf(bytes)){ unlockRequired(panel,files[0].name); return; }
+      pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
       await ensureLib('PptxGenJS');
+      if(!window.PptxGenJS) throw new Error('The PowerPoint library could not load. Check your connection and try again.');
       const q=parseFloat(panel.querySelector('#ptQ').value)||0.85;
       const scale=parseFloat(panel.querySelector('#ptScale').value)||1.6;
       const aspect=panel.querySelector('#ptAspect').value;
       const textMode=panel.querySelector('#ptMode').value==='text';
-      let slideW=aspect==='16:9'?13.333:10, slideH=7.5;
       const pages=parseRanges(panel.querySelector('#ptPages').value.trim(),pdf.numPages).flat();
+      if(!pages.length) throw new Error('No valid pages in that range.');
       const pptx=new PptxGenJS();
       pptx.author='Online Converter';
       pptx.subject=textMode?'PDF to PowerPoint (editable text)':'PDF to PowerPoint';
-      if(aspect==='16:9') pptx.defineLayout({name:'OC16',width:13.333,height:7.5});
-      if(aspect==='4:3') pptx.defineLayout({name:'OC43',width:10,height:7.5});
-      if(aspect!=='page') pptx.layout=aspect==='16:9'?'OC16':'OC43';
-      if(textMode && aspect==='page' && pages.length){
-        const first=await pdf.getPage(pages[0]);
-        const bv=first.getViewport({scale:1});
-        slideW=bv.width/72; slideH=bv.height/72;
-        pptx.defineLayout({name:'OCPage',width:slideW,height:slideH});
-        pptx.layout='OCPage';
-      }
+      /* "Match PDF page" takes the first selected page as the slide size;
+         a different-sized page is fitted and centred on that slide. */
+      const first=await pdf.getPage(pages[0]);
+      const fb=first.getViewport({scale:1});
+      const slideW=aspect==='16:9'?13.333:aspect==='4:3'?10:fb.width/72;
+      const slideH=aspect==='page'?fb.height/72:7.5;
+      pptx.defineLayout({name:'OCPPT',width:slideW,height:slideH});
+      pptx.layout='OCPPT';
+      const fit=aspect==='page'?1:Math.min(slideW/(fb.width/72),slideH/(fb.height/72));
+      const boxX=(slideW-fb.width/72*fit)/2, boxY=(slideH-fb.height/72*fit)/2;
+      let empty=0;
       for(const [i,pno] of pages.entries()){
         const page=await pdf.getPage(pno);
-        const viewport=safeViewport(page,scale);
+        const base=page.getViewport({scale:1});
+        const srcW=base.width/72, srcH=base.height/72;
+        /* Uniform fit keeps the page proportions for every aspect option. */
+        const pf=aspect==='page'?Math.min(slideW/srcW,slideH/srcH):fit;
+        const x0=aspect==='page'?(slideW-srcW*pf)/2:boxX;
+        const y0=aspect==='page'?(slideH-srcH*pf)/2:boxY;
         const slide=pptx.addSlide();
         if(textMode){
-          const base=page.getViewport({scale:1});
-          const k=aspect==='page'?1:(slideW/(base.width/72));
-          const tc=await page.getTextContent();
-          for(const it of tc.items){
-            if(!it.str||!it.str.trim())continue;
-            const fsz=Math.max(6,Math.hypot(it.transform[2],it.transform[3])||12);
-            const x=Math.max(0,it.transform[4]/72*k);
-            const y=Math.max(0,(base.height-it.transform[5]-fsz)/72*k);
-            slide.addText(it.str,{x,y,w:Math.min(slideW-x,Math.max(0.3,fsz*0.52*it.str.length/72*k)),h:Math.min(slideH-y,fsz*1.4/72*k),fontSize:fsz*k,fontFace:'Arial',margin:0});
+          const lines=pptLines((await page.getTextContent()).items);
+          if(!lines.length) empty++;
+          for(const l of lines){
+            let x=x0+l.x*pf/72;
+            let y=y0+(base.height-l.y-l.size*1.15)*pf/72;
+            let w=(l.w+l.size*0.35)*pf/72, h=l.size*1.55*pf/72;
+            if(x>=slideW-0.05||y>=slideH-0.05) continue;
+            w=Math.min(w,slideW-x); h=Math.min(h,slideH-y);
+            if(w<=0.05||h<=0.05) continue;
+            slide.addText(l.text,{x:x,y:y,w:w,h:h,fontSize:Math.max(5,l.size*pf),
+              fontFace:'Arial',bold:l.bold,italic:l.italic,margin:0,valign:'mid'});
           }
         }else{
+          const viewport=safeViewport(page,scale);
           const canvas=document.createElement('canvas');
-          canvas.width=viewport.width; canvas.height=viewport.height;
+          canvas.width=Math.max(1,Math.round(viewport.width));
+          canvas.height=Math.max(1,Math.round(viewport.height));
           await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
           const img=canvas.toDataURL('image/jpeg',q);
-          if(aspect==='page') slide.addImage({data:img,x:0,y:0,w:'100%',h:'100%'});
-          else{
-            const ratio=viewport.width/viewport.height;
-            const target=slideW/slideH;
-            if(ratio>target){ const h=slideW/ratio; slide.addImage({data:img,x:0,y:(slideH-h)/2,w:slideW,h}); }
-            else { const w=slideH*ratio; slide.addImage({data:img,x:(slideW-w)/2,y:0,w,h:slideH}); }
-          }
+          slide.addImage({data:img,x:x0,y:y0,w:srcW*pf,h:srcH*pf});
         }
         setProgress(panel,10+85*(i+1)/pages.length);
+      }
+      if(textMode&&empty===pages.length){
+        setStatus(panel,'No readable text found — this PDF looks scanned. Choose “page images” and convert again, or use OCR PDF first.','error');
+        showImageHint(panel); return;
       }
       const pptxBuf=await pptx.write({outputType:'arraybuffer'});
       offerDownload(panel,new Blob([pptxBuf],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}),'converted.pptx');
       setProgress(panel,100);
-      setStatus(panel,textMode?'Converted '+pages.length+' page(s) to editable slides.':'Converted '+pages.length+' page(s) to PowerPoint.','success');
+      const note=textMode&&empty?' ('+empty+' page(s) had no text)':'';
+      setStatus(panel,(textMode?'Converted '+pages.length+' page(s) to editable slides.':'Converted '+pages.length+' page(s) to PowerPoint.')+note,'success');
     }catch(e){friendlyError(panel,e);}
-    finally{showProgress(panel,false);}
+    finally{
+      if(pdf){ try{ await pdf.destroy(); }catch(e){} }
+      busy=false; btn.disabled=false; showProgress(panel,false);
+    }
   });
   actions.appendChild(btn);
   panel.insertBefore(actions,panel.querySelector('.status'));

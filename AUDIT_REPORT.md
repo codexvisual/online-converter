@@ -347,8 +347,31 @@ All four groups verified at 390×844 with 0 console errors.
   0 exceptions. All 66 tools were re-smoked and checked at 390×844: no issues, no exceptions,
   no console errors.
 
+## Phase 23 — PDF to PowerPoint fixes
+
+- **"Match PDF page" now works in both modes**: slide size comes from the first selected page;
+  a differently sized page is fitted and centred instead of being stretched to a default slide.
+- **Fixed aspect ratios fit the whole page**: text and page images use one uniform scale with
+  letterboxing, so nothing falls outside a 16:9 or 4:3 slide.
+- **Editable text is no longer one box per pdf.js run**: runs are grouped into visual lines, so
+  kerning-split words stay one box and a wide gap (a second column or table cell) creates a
+  separate box at the right position. Bold/italic are preserved.
+- **Scanned PDFs are no longer reported as successful empty decks**: text mode shows a clear error
+  with a one-click "Use page images" shortcut. When only some pages are scans, the readable slides
+  are kept and the status states how many pages had no text.
+- **Lifecycle**: encrypted PDFs get the Unlock hint, a missing library is reported instead of a
+  silent failure, the button is locked during conversion (no double downloads), and pdf.js is
+  destroyed when finished.
+- New Bangla strings cover the scan message, the shortcut and the library error.
+- Tests: 14 conversion scenarios in headless Edge plus hint, double-click and language checks;
+  28 assertions over the generated PPTX (slide size/count, text box positions and bounds, image
+  counts), 0 exceptions. All 66 tools and the 390 px check were re-run.
+
 ## Remaining risks
 
+- **PDF to PowerPoint text mode** is an approximation: text boxes follow the original positions
+  but fonts are substituted with Arial and complex layouts (rotated text, overlapping shapes,
+  tables) are not reproduced. Use **Page images** for the exact appearance.
 - **PDF to Word reading order** is heuristic (gutters and x positions). Overlapping text,
   rotated text and multi-column tables with wrapped cells may still come out in a different
   order; **Preserve layout** keeps the original visual line order as a fallback.
