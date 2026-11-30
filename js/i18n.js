@@ -356,6 +356,7 @@
     'Use page images': 'পেইজের ছবি ব্যবহার করুন',
     'No readable text found — this PDF looks scanned. Choose “page images” and convert again, or use OCR PDF first.': 'পাঠযোগ্য টেক্সট পাওয়া যায়নি — এই PDF স্ক্যান করা মনে হচ্ছে। “পেইজের ছবি” বেছে নিয়ে আবার কনভার্ট করুন অথবা আগে OCR PDF ব্যবহার করুন।',
     'The PowerPoint library could not load. Check your connection and try again.': 'PowerPoint লাইব্রেরি লোড করা যায়নি। সংযোগ দেখুন আবার চেষ্টা করুন।',
+    'PDF output is not available for this language. Download as DOCX, HTML or TXT instead.': 'এই ভাষার জন্য PDF আউটপুট পাওয়া যায় না। পরিবর্তে DOCX, HTML অথবা TXT ডাউনলোড করুন।',
   };
   function tt(text) {
     return (lang === 'bn' && UI_BN[text]) ? UI_BN[text] : text;

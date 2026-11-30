@@ -367,6 +367,15 @@ All four groups verified at 390×844 with 0 console errors.
   28 assertions over the generated PPTX (slide size/count, text box positions and bounds, image
   counts), 0 exceptions. All 66 tools and the 390 px check were re-run.
 
+## Phase 24 — Translate PDF fixes
+
+- **Encrypted PDFs** now show the Unlock PDF hint instead of a misleading “damaged file” message.
+- **Text extraction uses gap-aware joining**, so kerning-split runs (“Super” + “cali” + “fragilistic”) no longer become separate words with stray spaces in the translated input.
+- **pdf.js document is destroyed in a `finally` block**; previously an error mid-extraction leaked it.
+- **PDF output is honest about script support**: languages without a bundled Unicode font (Chinese, Japanese, Korean, Thai, etc.) now raise a clear error (“PDF output is not available for this language…”) instead of producing a PDF with missing glyphs. Bengali, Devanagari and Arabic remain fully supported; other languages can still be downloaded as DOCX/HTML/TXT.
+- New Bangla string for the PDF-output limitation.
+- Verified end-to-end: English→Bengali and English→Arabic (including RTL PDF), same-language pass-through, long-text chunking, all four download formats, 0 exceptions.
+
 ## Remaining risks
 
 - **PDF to PowerPoint text mode** is an approximation: text boxes follow the original positions
@@ -376,7 +385,7 @@ All four groups verified at 390×844 with 0 console errors.
   rotated text and multi-column tables with wrapped cells may still come out in a different
   order; **Preserve layout** keeps the original visual line order as a fallback.
 - **Remove background / Upscale** use ONNX Runtime Web. The WASM backend needs `'wasm-unsafe-eval'` in CSP and ~11-21 MB of WASM assets on first use; both models are self-hosted. If the U²-Net model fails, Remove background falls back to the local flood fill; if Real-ESRGAN fails, Upscale falls back to balanced resampling.
-- **Translate PDF** depends on a third-party translation endpoint and its CORS behaviour.
+- **Translate PDF PDF output** supports Bengali, Hindi and Arabic only (bundled fonts). Other scripts download as DOCX/HTML/TXT. Google/MyMemory endpoints depend on third-party availability and CORS.
   Consent is enforced, but availability is outside our control.
 - **Offline** covers the app shell, UI and most libraries. OCR language data is fetched on
   first use; ONNX models/WASM are self-hosted and cached after first use, so later offline runs

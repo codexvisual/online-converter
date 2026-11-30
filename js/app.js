@@ -5073,20 +5073,37 @@ INITERS.translate = function(panel){
   async function extract(){
     try{
       setStatus(panel,'Reading PDF…','info');
-      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await files[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise;
+      const bytes=new Uint8Array(await files[0].arrayBuffer());
+      if(isEncryptedPdf(bytes)){ unlockRequired(panel,files[0].name); return; }
+      pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
       const parts=[];
       for(let n=1;n<=pdf.numPages;n++){
         const tc=await (await pdf.getPage(n)).getTextContent();
         const rows=[];
-        tc.items.forEach(it=>{
-          if(!it.str||!it.str.trim())return;
-          const y=it.transform[5];
-          let r=rows.find(r=>Math.abs(r.y-y)<3);
-          if(!r){ r={y,items:[]}; rows.push(r); }
-          r.items.push({x:it.transform[4],s:it.str});
-        });
+        for(const it of tc.items){
+          if(!it.str||!it.str.trim()) continue;
+          const tr=it.transform||[1,0,0,1,0,0];
+          const size=Math.max(6,Math.hypot(tr[2],tr[3])||it.height||10);
+          const x=tr[4], y=tr[5];
+          const w=Math.max(0,it.width||it.str.length*size*0.5);
+          let r=rows.find(r=>Math.abs(r.y-y)<=Math.max(r.size||size,size)*0.55);
+          if(!r){ r={y,size,items:[]}; rows.push(r); }
+          r.items.push({x,y,size,w,text:it.str});
+          if(size>r.size) r.size=size;
+        }
         rows.sort((a,b)=>b.y-a.y);
-        parts.push(rows.map(r=>r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ').trim()).filter(Boolean).join('\n'));
+        const pageText=rows.map(r=>{
+          const sorted=r.items.slice().sort((a,b)=>a.x-b.x);
+          let text='',prev=null;
+          for(const it of sorted){
+            const gap=prev?it.x-(prev.x+prev.w):0;
+            if(prev&&gap>Math.max(0.6,Math.min(prev.size,it.size)*0.14)&&!/\s$/.test(text)&&!/^\s/.test(it.text)) text+=' ';
+            text+=it.text;
+            prev=it;
+          }
+          return text.replace(/\s+/g,' ').trim();
+        }).filter(Boolean).join('\n');
+        parts.push(pageText);
       }
       try{ await pdf.destroy(); }catch(e){}
       raw=parts.map(p=>p.trim()).filter(Boolean).join('\n\n');
@@ -5253,6 +5270,8 @@ INITERS.translate = function(panel){
       const {PDFDocument,rgb}=PDFLib;
       const doc=await PDFDocument.create();
       const PW=595,PH=842;
+      if(!unicodeFontKey(result)&&/[^\x00-\x7F]/.test(result))
+        throw new Error('PDF output is not available for this language. Download as DOCX, HTML or TXT instead.');
       const font=await embedUnicodeFont(doc,result);
       const size=20, lineH=30;
       const wrap=(text,maxW)=>{
