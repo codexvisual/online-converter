@@ -2776,7 +2776,7 @@ INITERS['pdf-to-word'] = function(panel){
   let files=[];
   const list=document.createElement('div'); list.className='file-list';
   createDropzone(panel,{accept:'application/pdf',multiple:false,onFiles:f=>{
-    files=[f[0]]; cachedPages=[]; fullText=''; extractJob=null; rerender(); extract();
+    files=[f[0]]; cachedPages=[]; fullText=''; extractJob=null; extractToken++; rerender(); extract();
   }});
   panel.insertBefore(list,panel.querySelector('.status'));
   function rerender(){ renderFileList(list,files,rerender); }
@@ -2797,21 +2797,26 @@ INITERS['pdf-to-word'] = function(panel){
   const preview=document.createElement('div'); preview.className='translate-preview'; preview.hidden=true;
   preview.innerHTML='<div class="field"><label>Preview (first page)</label><textarea id="wPreview" rows="8" readonly></textarea></div>';
   panel.insertBefore(preview,panel.querySelector('.status'));
-  panel.querySelector('#wPages').addEventListener('change',()=>{ cachedPages=[]; fullText=''; extractJob=null; if(files.length) extract(); });
+  panel.querySelector('#wPages').addEventListener('change',()=>{ cachedPages=[]; fullText=''; extractJob=null; extractToken++; if(files.length) extract(); });
 
-  let cachedPages=[]; // [{lines:[{text,size,font,bold}]}]
+  let cachedPages=[]; // [{lines:[{text,size,bold,italic,xs,parts,col,y}]}]
   let fullText='';
   let extractJob=null;
+  let extractToken=0;  // invalidates an in-flight extraction when the file/pages change
+  let groupSeq=0;      // table detection never spans columns or full-width rows
 
   function extract(){
     if(!files.length) return Promise.resolve();
     if(extractJob) return extractJob;
+    const token=++extractToken;
     extractJob=(async()=>{
+    let pdf=null;
     try{
       setStatus(panel,'Reading PDF…','info');
       const bytes=new Uint8Array(await files[0].arrayBuffer());
-      const pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
-      cachedPages=[];
+      pdf=await pdfjsLib.getDocument({data:bytes,useWorkerFetch:false,isEvalSupported:false}).promise;
+      if(token!==extractToken) return;
+      const pages=[];
       let txt='';
       const pageInput=panel.querySelector('#wPages').value.trim();
       const total=pdf.numPages;
@@ -2820,79 +2825,303 @@ INITERS['pdf-to-word'] = function(panel){
         if(i<0||i>=total) continue;
         const page=await pdf.getPage(i+1);
         const tc=await page.getTextContent();
+        groupSeq=0;
         const lines=extractLines(tc.items);
-        cachedPages.push({page:i+1,lines});
-        txt += '--- Page '+(i+1)+' ---\n'+lines.map(l=>l.text).join('\n')+'\n\n';
+        pages.push({page:i+1,lines});
+        txt+=lines.map(l=>l.text).join('\n')+'\n\n';
+        if(token!==extractToken) return;
       }
-      fullText=txt;
-      const hasText=cachedPages.some(pg=>pg.lines.some(l=>l.text.trim()));
+      if(token!==extractToken) return;
+      cachedPages=pages;
+      fullText=txt.trim();
+      const hasText=pages.some(pg=>pg.lines.some(l=>l.text.trim()));
       preview.hidden=!hasText;
-      preview.querySelector('#wPreview').value=linesToText(cachedPages[0]||{lines:[]});
+      preview.querySelector('#wPreview').value=linesToText(pages[0]||{lines:[]});
       if(!hasText){
         setStatus(panel,'No readable text found — this PDF looks scanned. Use OCR PDF, or choose “pages as images” below.','error');
         showErrorHint(panel,'ocr','Open OCR PDF');
       }else{
-        setStatus(panel,'Extracted '+cachedPages.length+' page(s). Choose options and convert.','success');
+        setStatus(panel,'Extracted '+pages.length+' page(s). Choose options and convert.','success');
       }
-    }catch(e){ friendlyError(panel,e); }
-    finally{ extractJob=null; }
+    }catch(e){ if(token===extractToken) friendlyError(panel,e); }
+    finally{
+      if(pdf){ try{ await pdf.destroy(); }catch(e){} }
+      if(token===extractToken) extractJob=null;
+    }
     })();
     return extractJob;
   }
+  function nextGroup(){ return ++groupSeq; }
+
   function extractLines(items){
-    const rows=[];
+    const its=[];
     for(const it of items){
       if(!it.str || !it.str.trim()) continue;
-      const y=it.transform[5], x=it.transform[4];
-      const size=Math.max(6,Math.hypot(it.transform[2],it.transform[3])||it.height||10);
-      const bold=/bold/i.test(it.fontName||'');
-      const italic=/italic|oblique/i.test(it.fontName||'');
-      let row=rows.find(r=>Math.abs(r.y-y)<size*0.6);
-      if(!row){ row={y,xMin:x,texts:[],size,bold,italic}; rows.push(row); }
-      row.texts.push({x,text:it.str,size,bold,italic});
-      row.texts.sort((a,b)=>a.x-b.x);
-      if(size>row.size) row.size=size;
+      const tr=it.transform||[1,0,0,1,0,0];
+      const size=Math.max(6,Math.hypot(tr[2],tr[3])||it.height||10);
+      /* Word cannot search for presentation ligatures or zero-width marks. */
+      const str=it.str.replace(/\uFB00/g,'ff').replace(/\uFB01/g,'fi').replace(/\uFB02/g,'fl')
+        .replace(/\uFB03/g,'ffi').replace(/\uFB04/g,'ffl').replace(/[\u00AD\u200B-\u200D\uFEFF]/g,'');
+      if(!str.trim()) continue;
+      its.push({x:tr[4],y:tr[5],size:size,w:Math.max(0,it.width||str.length*size*0.5),text:str,
+        bold:/bold/i.test(it.fontName||''),italic:/italic|oblique/i.test(it.fontName||'')});
+    }
+    if(!its.length) return [];
+    /* Group into visual rows. Two columns often share a y, so rows are split
+       again by the gutter detector below before reading order is decided. */
+    const rows=[];
+    for(const it of its.slice().sort((a,b)=>b.y-a.y||a.x-b.x)){
+      let row=rows.find(r=>Math.abs(r.y-it.y)<=Math.max(r.size,it.size)*0.55);
+      if(!row){ row={y:it.y,size:it.size,items:[]}; rows.push(row); }
+      row.items.push(it);
+      if(it.size>row.size) row.size=it.size;
     }
     rows.sort((a,b)=>b.y-a.y);
-    return rows.map(r=>{
-      const txt=r.texts.map(t=>t.text).join(' ').replace(/\s+/g,' ').trim();
-      const sizes=r.texts.map(t=>t.size);
-      const avg=sizes.length?sizes.reduce((a,b)=>a+b,0)/sizes.length:12;
-      const parts=[]; let cur='';
-      r.texts.forEach((t,idx)=>{
-        if(idx && t.x-r.texts[idx-1].x>45){ if(cur.trim())parts.push(cur.trim()); cur=''; }
-        cur+=(cur?' ':'')+t.text;
-      });
-      if(cur.trim())parts.push(cur.trim());
-      return {text:txt,size:Math.round(avg),bold:r.texts.some(t=>t.bold),italic:r.texts.some(t=>t.italic),xs:r.texts.map(t=>Math.round(t.x)),parts};
-    }).filter(l=>l.text);
+    return layoutRows(rows,0);
   }
+
+  /* Walk a column/page: if a mostly-empty vertical band separates two blocks
+     of text, recurse into each side so the result reads column by column. */
+  function layoutRows(rows,depth){
+    const g=depth>2?null:detectGutter(rows,depth);
+    if(!g) return rowsToLines(rows,true);
+    const split=g.split, W=g.W;
+    const cls=rows.map(row=>{
+      const L=[],R=[];
+      for(const it of row.items){
+        if(it.x+it.w/2<split) L.push(it); else R.push(it);
+      }
+      let minX=Infinity,maxX=-Infinity;
+      for(const it of row.items){ if(it.x<minX) minX=it.x; if(it.x+it.w>maxX) maxX=it.x+it.w; }
+      if(!L.length||!R.length){
+        /* A line that crosses the gutter is a page-level title/header, not a
+           column line — keep it in place instead of pushing it into one side. */
+        const straddles=minX<split-2&&maxX>split+2;
+        return {row:row,L:L,R:R,kind:(!straddles&&maxX-minX<=W*0.52)?'col':'full'};
+      }
+      let maxRight=-Infinity,minLeft=Infinity;
+      for(const it of L) if(it.x+it.w>maxRight) maxRight=it.x+it.w;
+      for(const it of R) if(it.x<minLeft) minLeft=it.x;
+      return {row:row,L:L,R:R,kind:(minLeft-maxRight>Math.max(4,row.size*0.8))?'mixed':'full'};
+    });
+    /* Rows that really belong to a column define the body. Anything above or
+       below that range is a title/footer even if it sits on one side. */
+    const ys=cls.filter(c=>c.kind!=='full').map(c=>c.row.y);
+    const bodyTop=ys.length?Math.max.apply(null,ys):Infinity;
+    const bodyBottom=ys.length?Math.min.apply(null,ys):-Infinity;
+    const full=[],left=[],right=[];
+    for(const c of cls){
+      if(c.kind==='mixed'){
+        left.push({y:c.row.y,size:c.row.size,items:c.L});
+        right.push({y:c.row.y,size:c.row.size,items:c.R});
+      }else if(c.kind==='full'||c.row.y>bodyTop||c.row.y<bodyBottom){
+        full.push(c.row);
+      }else{
+        (c.L.length?left:right).push({y:c.row.y,size:c.row.size,items:c.L.length?c.L:c.R});
+      }
+    }
+    const leftLines=left.length?layoutRows(left,depth+1):[];
+    const rightLines=right.length?layoutRows(right,depth+1):[];
+    const fullLines=rowsToLines(full,false);
+    return mergeBands(leftLines,rightLines,fullLines);
+  }
+
+  /* x position of a vertical gutter that is empty for most body rows. */
+  function detectGutter(rows,depth){
+    if(rows.length<5) return null;
+    const all=[]; rows.forEach(r=>r.items.forEach(it=>all.push(it)));
+    if(all.length<8) return null;
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(const it of all){
+      if(it.x<minX) minX=it.x;
+      if(it.x+it.w>maxX) maxX=it.x+it.w;
+      if(it.y<minY) minY=it.y;
+      if(it.y>maxY) maxY=it.y;
+    }
+    const W=maxX-minX, H=maxY-minY;
+    if(W<Math.max(150,240-depth*40)||H<80) return null;
+    const BIN=2, n=Math.max(1,Math.ceil(W/BIN));
+    const cover=new Array(n).fill(0);
+    for(const r of rows){
+      const seen=new Uint8Array(n);
+      for(const it of r.items){
+        const a=Math.max(0,Math.floor((it.x-minX)/BIN));
+        const b=Math.min(n-1,Math.ceil((it.x+it.w-minX)/BIN));
+        for(let k=a;k<=b;k++) seen[k]=1;
+      }
+      for(let k=0;k<n;k++) if(seen[k]) cover[k]++;
+    }
+    /* A few full-width titles/headings are tolerated; a real gutter stays empty
+       for at least ~65% of the rows on the page. */
+    const need=Math.max(1,Math.floor(rows.length*0.65));
+    const lo=Math.floor(n*0.18), hi=Math.ceil(n*0.82);
+    let best=null, runStart=-1;
+    for(let k=lo;k<=hi;k++){
+      const empty=cover[k]<need;
+      if(empty&&runStart<0) runStart=k;
+      if((!empty||k===hi)&&runStart>=0){
+        const end=empty?k:k-1;
+        if(!best||end-runStart+1>best.len) best={a:runStart,b:end,len:end-runStart+1};
+        runStart=-1;
+      }
+    }
+    /* A real gutter is interior: whitespace at the right edge of short lines
+       must not be mistaken for a second column. */
+    if(!best||best.a<=lo||best.b>=hi-1) return null;
+    if(best.len*BIN<Math.max(14,W*0.045)) return null;
+    if(cover[best.a-1]<1||cover[best.b+1]<1) return null;
+    const split=minX+((best.a+best.b+1)/2)*BIN;
+    let left=0,right=0;
+    for(const it of all){ if(it.x+it.w/2<split) left++; else right++; }
+    if(left<all.length*0.15||right<all.length*0.15) return null;
+    /* Distinguish a two-column layout from a table: real text columns wrap
+       close to the column edge, while table cells are short. */
+    const lw=[],rw=[];
+    for(const r of rows){
+      let lm=0,rm=0;
+      for(const it of r.items){
+        if(it.x+it.w/2<split) lm=Math.max(lm,it.x+it.w-minX);
+        else rm=Math.max(rm,it.x+it.w-split);
+      }
+      if(lm>0) lw.push(lm);
+      if(rm>0) rw.push(rm);
+    }
+    const median=a=>{ if(!a.length) return 0; a=a.slice().sort((x,y)=>x-y); return a[Math.floor(a.length/2)]; };
+    if(median(lw)<(split-minX)*0.55||median(rw)<(maxX-split)*0.55) return null;
+    return {split:split,W:W};
+  }
+
+  function rowsToLines(rows,oneGroup){
+    const g=oneGroup?nextGroup():0;
+    const lines=[];
+    for(const row of rows){
+      const items=row.items.slice().sort((a,b)=>a.x-b.x);
+      if(!items.length) continue;
+      let text='',cell='',prev=null;
+      const parts=[];
+      for(const it of items){
+        const gap=prev?it.x-(prev.x+prev.w):0;
+        /* pdf.js often splits a single word into several runs; only add a space
+           when the physical gap is wide enough to be a real word space. */
+        const space=prev&&gap>Math.max(0.6,Math.min(prev.size,it.size)*0.14)&&!/\s$/.test(text)&&!/^\s/.test(it.text);
+        if(space) text+=' ';
+        text+=it.text;
+        if(prev&&gap>Math.max(12,Math.min(prev.size,it.size)*1.7)){
+          if(cell.trim()) parts.push(cell.trim());
+          cell=it.text;
+        }else{
+          cell+=(space?' ':'')+it.text;
+        }
+        prev=it;
+      }
+      if(cell.trim()) parts.push(cell.trim());
+      text=text.replace(/\s+/g,' ').trim();
+      if(!text) continue;
+      const sizes=items.map(i=>i.size);
+      const avg=sizes.reduce((a,b)=>a+b,0)/sizes.length;
+      let minX=Infinity,maxX=-Infinity;
+      for(const it of items){ if(it.x<minX) minX=it.x; if(it.x+it.w>maxX) maxX=it.x+it.w; }
+      lines.push({text:text,size:Math.round(avg),bold:items.some(i=>i.bold),
+        italic:items.some(i=>i.italic),xs:items.map(i=>Math.round(i.x)),
+        parts:parts,col:oneGroup?g:nextGroup(),y:row.y,w:Math.max(0,maxX-minX)});
+    }
+    return lines;
+  }
+
+  /* Read left column, then right column, but keep full-width rows (titles,
+     section headings) at their correct vertical position. */
+  function mergeBands(leftLines,rightLines,fullLines){
+    const out=[];
+    const full=fullLines.slice().sort((a,b)=>b.y-a.y);
+    let hi=Infinity;
+    for(const f of full){
+      out.push.apply(out,bandLines(leftLines,rightLines,hi,f.y));
+      out.push(f);
+      hi=f.y;
+    }
+    out.push.apply(out,bandLines(leftLines,rightLines,hi,-Infinity));
+    return out;
+  }
+  function bandLines(L,R,hi,lo){
+    return L.filter(x=>x.y<hi&&x.y>lo).concat(R.filter(x=>x.y<hi&&x.y>lo));
+  }
+
   function detectTables(lines){
     const blocks=[]; let cur=[];
-    const flush=()=>{ if(cur.length>=2) blocks.push({start:cur[0].i,end:cur[cur.length-1].i,rows:cur.map(l=>(l.parts&&l.parts.length>1)?l.parts:[l.text])}); cur=[]; };
+    const flush=()=>{
+      if(cur.length>=2){
+        const counts=cur.map(l=>l.parts.length);
+        if(Math.min.apply(null,counts)>=2&&Math.max.apply(null,counts)-Math.min.apply(null,counts)<=1)
+          blocks.push({start:cur[0].i,end:cur[cur.length-1].i,rows:cur.map(l=>l.parts)});
+      }
+      cur=[];
+    };
     lines.forEach((l,i)=>{
-      /* Text is joined with single spaces, so detect columns from the original
-         x positions instead of looking for double spaces that no longer exist. */
-      const gaps=l.xs.slice(1).map((x,k)=>x-l.xs[k]);
-      const looksTable=gaps.some(g=>g>45) && l.parts && l.parts.length>1;
-      if(looksTable) cur.push({...l,i});
+      const ok=l.parts&&l.parts.length>=2;
+      if(ok&&cur.length){
+        const prev=cur[cur.length-1];
+        if(l.col!==prev.col||Math.abs(prev.y-l.y)>Math.max(prev.size,l.size)*2.6) flush();
+      }
+      if(ok) cur.push({...l,i});
       else flush();
     });
     flush();
     return blocks;
   }
+
   function smartBlocks(lines,threshold){
     const tables=detectTables(lines);
     const out=[]; let i=0;
     while(i<lines.length){
       const t=tables.find(b=>b.start===i);
-      if(t){ out.push({type:'table',rows:t.rows}); i=t.end+1; continue; }
+      if(t){ out.push({type:'table',rows:t.rows,col:lines[i].col}); i=t.end+1; continue; }
       const l=lines[i];
-      out.push({type:l.size>=threshold?'heading':'para',text:l.text,bold:l.bold,italic:l.italic});
+      out.push({type:l.size>=threshold?'heading':'para',text:l.text,bold:l.bold,
+        italic:l.italic,col:l.col,size:l.size,y:l.y,w:l.w});
       i++;
+    }
+    return mergeParagraphs(out);
+  }
+
+  /* Words that keep their hyphen when a line breaks after it ("well-" +
+     "known"), so compound terms are not glued into one word. */
+  const COMPOUND_HEAD=/^(well|ill|self|non|pre|post|multi|co|re|anti|semi|mid|over|under|cross|full|half|part|real|user|data|case|end|day|week|year|up|down|on|off|one|two|three|four|five|long|short|high|low|large|small|big|old|new|top|bottom|left|right|front|back|first|second|third|state|country|world|hand|head|home|life|time|work|team|side|open|fine|free|fast|slow|hard|soft|web|cloud|machine|human|cost|risk|law|market|price|quality|service|product|customer|business)$/i;
+  /* Wrapped lines of one paragraph should stay in a single Word paragraph. */
+  function mergeParagraphs(blocks){
+    const out=[];
+    for(const b of blocks){
+      const p=out[out.length-1];
+      if(b.type==='para'&&p&&p.type==='para'&&p.col===b.col&&shouldJoin(p,b)){
+        if(/[-\u2010\u2011]$/.test(p.text)){
+          /* Soft hyphenation ("docu-" + "ment") joins without a hyphen; a real
+             compound hyphen ("well-" + "known") is kept, still without a space. */
+          const before=p.text.slice(-2,-1), after=b.text.charAt(0);
+          const lower=/[a-z\u00e0-\u00f6\u00f8-\u00ff]/;
+          const head=p.text.slice(0,-1).split(/\s+/).pop();
+          p.text=(lower.test(before)&&lower.test(after)&&!COMPOUND_HEAD.test(head))
+            ? p.text.slice(0,-1)+b.text : p.text+b.text;
+        }
+        else p.text=p.text+' '+b.text;
+        if(b.bold) p.bold=true;
+        if(b.italic) p.italic=true;
+        p.y=b.y;
+        p.w=b.w;
+        p.size=Math.max(p.size||0,b.size||0);
+      }else out.push(Object.assign({},b));
     }
     return out;
   }
+  function shouldJoin(a,b){
+    if(!a.text||!b.text) return false;
+    if(a.size&&b.size&&Math.abs(a.size-b.size)>2) return false;
+    if(a.y!=null&&b.y!=null&&Math.abs(a.y-b.y)>Math.max(a.size||12,b.size||12)*2) return false;
+    /* A short line (heading, list lead-in) is not a wrapped paragraph line. */
+    if(a.w&&b.w&&a.w<b.w*0.6) return false;
+    if(/[.!?:;]$/.test(a.text)) return false;
+    if(/^(\d+[.)]|[-•*])\s/.test(b.text)) return false;
+    return true;
+  }
+
   function linesToText(p){ return (p.lines||[]).map(l=>l.text).join('\n'); }
 
   const actions=document.createElement('div'); actions.className='actions';
@@ -2913,18 +3142,17 @@ INITERS['pdf-to-word'] = function(panel){
         throw new Error('The Word library could not load. Check your connection and try again.');
       const noText='No readable text found — use OCR PDF, or choose “pages as images”.';
       const readable=()=>cachedPages.some(pg=>pg.lines.some(l=>l.text.trim()));
+      if(fmt!=='images'&&!readable()) throw new Error(noText);
       if(fmt==='txt'){
-        if(!readable()) throw new Error(noText);
         offerDownload(panel,new Blob([fullText],{type:'text/plain'}),'converted.txt');
       } else if(fmt==='md'){
-        if(!readable()) throw new Error(noText);
         const md=cachedPages.map(pg=>{
           let s='## Page '+pg.page+'\n\n';
           if(layout==='preserve') s+=pg.lines.map(l=>l.text).join('\n\n');
           else if(layout==='flow') s+=pg.lines.map(l=>l.text).join(' ');
           else s+=smartBlocks(pg.lines,threshold).map(b=>{
             if(b.type==='heading') return '### '+b.text;
-            if(b.type==='table') return '| '+b.rows.map(r=>r.join(' | ')).join(' |\n| ')+' |';
+            if(b.type==='table') return '| '+b.rows.map(r=>r.map(c=>String(c).replace(/\|/g,'\\|')).join(' | ')).join(' |\n| ')+' |';
             return b.text;
           }).join('\n\n');
           return s;
@@ -2933,18 +3161,24 @@ INITERS['pdf-to-word'] = function(panel){
       } else if(fmt==='images'){
         const {Document,Packer,Paragraph,TextRun,PageBreak,ImageRun}=window.docx;
         if(!ImageRun) throw new Error('This Word library build cannot embed images. Use OCR PDF instead.');
+        if(cachedPages.length>100) throw new Error('Pages-as-images mode is limited to 100 pages. Convert a smaller page range first.');
         const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await files[0].arrayBuffer()),useWorkerFetch:false,isEvalSupported:false}).promise;
         const children=[];
         for(const [pi,pg] of cachedPages.entries()){
           const page=await pdf.getPage(pg.page);
-          const vp=page.getViewport({scale:1.5});
+          const vp=page.getViewport({scale:2});
           const cv=document.createElement('canvas');
           cv.width=Math.max(1,Math.round(vp.width)); cv.height=Math.max(1,Math.round(vp.height));
           await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
-          const blob=await new Promise(res=>cv.toBlob(res,'image/png'));
+          /* Scanned pages are photos, so JPEG keeps the file small; pages with
+             real text stay PNG so the glyph edges do not blur. */
+          const type=pg.lines.some(l=>l.text.trim())?'image/png':'image/jpeg';
+          const blob=await new Promise(res=>cv.toBlob(res,type,0.86));
           if(!blob) throw new Error('Could not render page '+pg.page+'.');
           const data=new Uint8Array(await blob.arrayBuffer());
-          const fit=Math.min(1,620/cv.width);
+          /* 600 px ≈ 6.25 in, so the image fits inside Word's default 6.5 in
+             text column on Letter and inside A4's 6.27 in column. */
+          const fit=Math.min(1,600/cv.width);
           children.push(new Paragraph({children:[new ImageRun({data,transformation:{width:Math.max(1,Math.round(cv.width*fit)),height:Math.max(1,Math.round(cv.height*fit))}})]}));
           if(pn) children.push(new Paragraph({children:[new TextRun('— Page '+pg.page+' —')]}));
           if(pi<cachedPages.length-1) children.push(new Paragraph({children:[new PageBreak()]}));
@@ -2964,17 +3198,19 @@ INITERS['pdf-to-word'] = function(panel){
           if(layout==='preserve'){
             for(const l of pg.lines) children.push(new Paragraph({children:[run(l.text,{bold:l.bold,italics:l.italic,size:Math.max(16,l.size*2)})]}));
           } else if(layout==='flow'){
-            const para=pg.lines.map(l=>l.text).join(' ').trim();
-            if(para) children.push(new Paragraph({children:[run(para)]}));
+            for(const b of smartBlocks(pg.lines,threshold)){
+              if(b.type==='table'){ for(const r of b.rows) children.push(new Paragraph({children:[run(r.join(' '))]})); }
+              else children.push(new Paragraph({children:[run(b.text)]}));
+            }
           } else {
             for(const b of smartBlocks(pg.lines,threshold)){
               if(b.type==='heading') children.push(new Paragraph({heading:'Heading1',children:[run(b.text,{bold:true,size:Math.min(44,threshold*2+6)})]}));
               else if(b.type==='table' && Table && TableRow && TableCell){
-                children.push(new Table({rows:b.rows.slice(0,25).map(r=>new TableRow({children:r.slice(0,8).map(c=>new TableCell({children:[new Paragraph({children:[run(c)]})]}))}))}));
+                children.push(new Table({rows:b.rows.map(r=>new TableRow({children:r.map(c=>new TableCell({children:[new Paragraph({children:[run(c)]})]}))}))}));
               } else children.push(new Paragraph({children:[run(b.text)]}));
             }
           }
-          children.push(new Paragraph({children:[new PageBreak()]}));
+          if(pi<cachedPages.length-1) children.push(new Paragraph({children:[new PageBreak()]}));
           setProgress(panel,15+80*(pi+1)/cachedPages.length);
         }
         const doc=new Document({sections:[{children}]});

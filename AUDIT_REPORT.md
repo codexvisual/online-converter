@@ -320,8 +320,38 @@ All four groups verified at 390×844 with 0 console errors.
 - Verified at 390×844: text PDF → DOCX with table, scanned PDF → image DOCX, TXT/MD on a scan →
   clear error, 0 console errors.
 
+## Phase 22 — PDF to Word reading order and text fidelity
+
+- **Kerning-split runs**: pdf.js can emit one word as several runs. Runs now join without a space
+  unless the physical gap is a real word space; "Super" + "cali" + "fragilistic" becomes one
+  word while normal spacing is kept.
+- **Column-aware reading order**: a vertical-gutter detector splits a page into columns (up to
+  three levels deep), so a left column is read before the right one. Full-width titles and a
+  spanning caption stay at their vertical position; short table cells are not mistaken for a
+  column because a real text column must wrap close to its edge.
+- **Paragraph flow**: wrapped lines merge into one Word paragraph, guarded by font size, vertical
+  gap and line width. Soft hyphenation joins words ("docu-" + "ment" → "document") while common
+  compound heads keep their hyphen ("well-" + "known" → "well-known"). Preserve mode keeps every
+  visual line.
+- **Text fidelity**: presentation ligatures, soft/zero-width characters and stray whitespace are
+  normalised so the result can be searched in Word.
+- **Tables**: detected from the original x positions and row adjacency; a 30-row table is emitted
+  in full with no truncation.
+- **Images mode**: scanned pages use JPEG (much smaller file), pages with real text stay PNG.
+  A 100-page guard prevents the browser running out of memory. Page breaks appear only between
+  pages, never after the last one.
+- **Race and lifecycle**: changing the file or page range invalidates an in-flight extraction and
+  the pdf.js document is destroyed after reading. Invalid ranges give an actionable message.
+- Tests: 18 conversion scenarios in headless Edge, then 22 assertions over the generated
+  DOCX/TXT/MD files (paragraph order, table contents, page-break counts, embedded media),
+  0 exceptions. All 66 tools were re-smoked and checked at 390×844: no issues, no exceptions,
+  no console errors.
+
 ## Remaining risks
 
+- **PDF to Word reading order** is heuristic (gutters and x positions). Overlapping text,
+  rotated text and multi-column tables with wrapped cells may still come out in a different
+  order; **Preserve layout** keeps the original visual line order as a fallback.
 - **Remove background / Upscale** use ONNX Runtime Web. The WASM backend needs `'wasm-unsafe-eval'` in CSP and ~11-21 MB of WASM assets on first use; both models are self-hosted. If the U²-Net model fails, Remove background falls back to the local flood fill; if Real-ESRGAN fails, Upscale falls back to balanced resampling.
 - **Translate PDF** depends on a third-party translation endpoint and its CORS behaviour.
   Consent is enforced, but availability is outside our control.

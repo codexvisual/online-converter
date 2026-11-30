@@ -352,6 +352,7 @@
     'The Word library could not load. Check your connection and try again.': 'Word লাইব্রেরি লোড করা যায়নি। সংযোগ দেখুন আবার চেষ্টা করুন।',
     'This Word library build cannot embed images. Use OCR PDF instead.': 'এই Word লাইব্রেরিতে ছবি ঢোকানো যায় না। পরিবর্তে OCR PDF ব্যবহার করুন।',
     'Converted pages as images — text is not editable.': 'পেইজগুলো ছবি হিসেবে কনভার্ট করা হয়েছে — টেক্সট এডিট করা যাবে না।',
+    'Pages-as-images mode is limited to 100 pages. Convert a smaller page range first.': 'Pages-as-images মোডে সর্বোচ্চ ১০০ পেইজ। আগে ছোট পেইজ রেঞ্জ দিয়ে কনভার্ট করুন।',
   };
   function tt(text) {
     return (lang === 'bn' && UI_BN[text]) ? UI_BN[text] : text;
